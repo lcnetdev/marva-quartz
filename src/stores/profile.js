@@ -1919,6 +1919,19 @@ export const useProfileStore = defineStore('profile', {
 
             if (pt !== false) {
 
+                // removing a typed term (no @id) keeps the thesaurus the cataloger chose
+                let node = utilsProfile.returnGuidLocation(pt.userValue, fieldGuid)
+                let source = node && node['http://id.loc.gov/ontologies/bibframe/source']
+                if (pt.propertyURI === 'http://id.loc.gov/ontologies/bibframe/genreForm' && node && !node['@id'] && source && source.length > 0) {
+                    for (let key of Object.keys(node).filter((k) => !k.startsWith("@"))) {
+                        if (key !== 'http://id.loc.gov/ontologies/bibframe/source') {
+                            delete node[key]
+                        }
+                    }
+                    this.dataChanged()
+                    return
+                }
+
                 // find the correct blank node to edit if possible,
 
                 let parent = utilsProfile.returnGuidParent(pt.userValue, fieldGuid)
@@ -2878,7 +2891,11 @@ export const useProfileStore = defineStore('profile', {
                     blankNode = utilsProfile.returnGuidLocation(pt.userValue, buildBlankNodeResult[1])
 
                     //empty out the blankNode's existing data so it only has the new data
+                    // a literal (no URI) keeps the source the cataloger already chose, e.g. a non-LCGFT thesaurus
                     for (let key of Object.keys(blankNode).filter((k) => !k.startsWith("@"))) {
+                        if (URI === null && key === 'http://id.loc.gov/ontologies/bibframe/source') {
+                            continue
+                        }
                         blankNode[key] = []
                     }
 
@@ -3501,6 +3518,25 @@ export const useProfileStore = defineStore('profile', {
                                             "@guid": short.generate(),
                                             // "http://www.w3.org/2000/01/rdf-schema#label": "NACO authority file"
                                             "http://www.w3.org/2000/01/rdf-schema#label": "Library of Congress subject headings"
+
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                        break
+                    } else if (h['uri'] && h['uri'].indexOf('authorities/childrensSubjects') > -1){
+                        if (!currentUserValuePos['http://id.loc.gov/ontologies/bibframe/source']) {
+
+                            currentUserValuePos['http://id.loc.gov/ontologies/bibframe/source'] = [
+                                {
+                                    "@guid": short.generate(),
+                                    "@type": "http://id.loc.gov/ontologies/bibframe/Source",
+                                    "@id": "http://id.loc.gov/vocabulary/subjectSchemes/cyac",
+                                    "http://www.w3.org/2000/01/rdf-schema#label": [
+                                        {
+                                            "@guid": short.generate(),
+                                            "http://www.w3.org/2000/01/rdf-schema#label": "Children's and Young Adults' Cataloging subject headings"
 
                                         }
                                     ]
@@ -4308,10 +4344,15 @@ export const useProfileStore = defineStore('profile', {
         /**
         * If it is a LCC component info about the LCC numbers
         * used in the interface rendering
-        * @return {boolean}
+        * @param {string} componentGuid - the guid of the classification component
+        * @param {object} structure - not used
+        * @param {object} profile - the record to look in, the active profile when left out
+        * @return {object|boolean} - the class number, cutter, title, contributors and subjects, false when it is not a LCC component
         */
-        returnLccInfo: function (componentGuid) {
-            let pt = utilsProfile.returnPt(this.activeProfile, componentGuid)
+        returnLccInfo: function (componentGuid, structure = null, profile = null) {
+            // Workflows shows the shelflisting tools for records that are not the one being edited
+            if (!profile) { profile = this.activeProfile }
+            let pt = utilsProfile.returnPt(profile, componentGuid)
 
             // if it is empty and brand new dont do the next check it wont have any data
             if (Object.keys(pt.userValue).length > 1) { // this means it doesn't only have @root in the userValue and has data populated
@@ -4345,13 +4386,13 @@ export const useProfileStore = defineStore('profile', {
             let titleNonLatin = null
 
             // find the work and pull out stuff
-            for (let rtId in this.activeProfile.rt) {
+            for (let rtId in profile.rt) {
                 let target = false
 
                 if (rtId.indexOf(":Work") > -1) {
-                    for (let ptId in this.activeProfile.rt[rtId].pt) {
+                    for (let ptId in profile.rt[rtId].pt) {
                         // if (this.activeProfile.rt[rtId].pt[ptId]['@guid'] == componentGuid) {
-                            work = this.activeProfile.rt[rtId]
+                            work = profile.rt[rtId]
                             break
                         // }
                     }
@@ -4465,9 +4506,9 @@ export const useProfileStore = defineStore('profile', {
             }
 
             // look at the instance to get the subtitle
-            for (let rtId in this.activeProfile.rt) {
+            for (let rtId in profile.rt) {
                 if (rtId.indexOf(":Instance") > -1) {
-                    inst = this.activeProfile.rt[rtId]
+                    inst = profile.rt[rtId]
                     if (inst) { break }
                 }
             }
@@ -9760,84 +9801,84 @@ export const useProfileStore = defineStore('profile', {
                     let structure = this.returnStructureByComponentGuid(component['@guid'])
                     if (structure.propertyLabel != 'Admin Metadata' || structure.adminMetadataType == 'primary') {
                         if (component.valueConstraint.defaults.length > 0) {
-                        // top level component
-                        if (Object.keys(component.userValue).every(k => k.startsWith("@"))) { // it's empty
-                            this.insertDefaultValuesComponent(component['@guid'], structure)
-                            continue
-                        }
+                            // top level component
+                            if (Object.keys(component.userValue).every(k => k.startsWith("@"))) { // it's empty
+                                this.insertDefaultValuesComponent(component['@guid'], structure)
+                                continue
+                            }
                         }
                         //go deeper
                         for (let vRt of component.valueConstraint.valueTemplateRefs) {
                             for (let template of this.rtLookup[vRt].propertyTemplates) {
                                 if (template.valueConstraint.defaults && template.valueConstraint.defaults.length > 0) {
-                                // for classifiction, we want to make sure we're only working on the currently selected template
-                                if (structure.propertyURI == 'http://id.loc.gov/ontologies/bibframe/classification') {
-                                    let selection = document.getElementById(structure['@guid'] + '-select')
-                                    let selected
-                                    let target
-                                    if (selection) {
-                                        selected = selection.options[selection.selectedIndex].text
-                                        switch (selected) {
-                                            case 'Dewey Decimal classification':
-                                            target = "lc:RT:bf2:DDC"
-                                            break
-                                            case 'National Library of Medicine classification':
-                                            target = "lc:RT:bf2:NLM"
-                                            break
-                                            case 'Other classification number':
-                                            target = "lc:RT:bf2:OtherClass"
-                                            break
-                                            default:
+                                    // for classifiction, we want to make sure we're only working on the currently selected template
+                                    if (structure.propertyURI == 'http://id.loc.gov/ontologies/bibframe/classification') {
+                                        let selection = document.getElementById(structure['@guid'] + '-select')
+                                        let selected
+                                        let target
+                                        if (selection) {
+                                            selected = selection.options[selection.selectedIndex].text
+                                            switch (selected) {
+                                                case 'Dewey Decimal classification':
+                                                target = "lc:RT:bf2:DDC"
+                                                break
+                                                case 'National Library of Medicine classification':
+                                                target = "lc:RT:bf2:NLM"
+                                                break
+                                                case 'Other classification number':
+                                                target = "lc:RT:bf2:OtherClass"
+                                                break
+                                                default:
+                                                target = "lc:RT:bf2:LCC"
+                                            }
+                                            if (target == vRt) {
+                                                this.insertDefaultValuesComponent(structure['@guid'], template)
+
+                                            }
+                                        } else if (rt.includes(":Ibc:Work")) { // IBC only has 1 option
+                                            this.insertDefaultValuesComponent(structure['@guid'], template)
+                                        } else { // happening from pref, DOM isn't loaded yet
                                             target = "lc:RT:bf2:LCC"
+                                            if (target == vRt) {
+                                                this.insertDefaultValuesComponent(structure['@guid'], template)
+                                                structure.userValue['http://id.loc.gov/ontologies/bibframe/classification'][0]['@type'] = "http://id.loc.gov/ontologies/bibframe/ClassificationLcc"
+                                            }
                                         }
-                                        if (target == vRt) {
-                                            this.insertDefaultValuesComponent(structure['@guid'], template)
 
-                                        }
-                                    } else if (rt.includes(":Ibc:Work")) { // IBC only has 1 option
-                                        this.insertDefaultValuesComponent(structure['@guid'], template)
-                                    } else { // happening from pref, DOM isn't loaded yet
-                                        target = "lc:RT:bf2:LCC"
-                                        if (target == vRt) {
-                                            this.insertDefaultValuesComponent(structure['@guid'], template)
-                                            structure.userValue['http://id.loc.gov/ontologies/bibframe/classification'][0]['@type'] = "http://id.loc.gov/ontologies/bibframe/ClassificationLcc"
-                                        }
-                                    }
-
-                                } else if (structure.propertyURI == 'http://id.loc.gov/ontologies/bibframe/subject') {
-                                    let selection = document.getElementById(structure['@guid'] + '-select')
-                                    let selected
-                                    let target
-                                    if (selection) {
-                                        selected = selection.options[selection.selectedIndex].text
-                                        switch (selected) {
-                                            case 'CYAC subject':
-                                            target = "lc:RT:bf2:Topic:Childrens:Components"
-                                            break
-                                            case 'Geographic subjects':
-                                            target = "lc:RT:bf2:Topic:Place:Components"
-                                            break
-                                            default:
+                                    } else if (structure.propertyURI == 'http://id.loc.gov/ontologies/bibframe/subject') {
+                                        let selection = document.getElementById(structure['@guid'] + '-select')
+                                        let selected
+                                        let target
+                                        if (selection) {
+                                            selected = selection.options[selection.selectedIndex].text
+                                            switch (selected) {
+                                                case 'CYAC subject':
+                                                target = "lc:RT:bf2:Topic:Childrens:Components"
+                                                break
+                                                case 'Geographic subjects':
+                                                target = "lc:RT:bf2:Topic:Place:Components"
+                                                break
+                                                default:
+                                                target = "lc:RT:bf2:Components"
+                                            }
+                                            if (target == vRt) {
+                                                this.insertDefaultValuesComponent(structure['@guid'], template)
+                                            }
+                                        } else { // loaded from pref, no DOM yet
                                             target = "lc:RT:bf2:Components"
+                                            if (target == vRt) {
+                                                this.insertDefaultValuesComponent(structure['@guid'], template)
+                                            }
                                         }
-                                        if (target == vRt) {
-                                            this.insertDefaultValuesComponent(structure['@guid'], template)
-                                        }
-                                    } else { // loaded from pref, no DOM yet
-                                        target = "lc:RT:bf2:Components"
-                                        if (target == vRt) {
-                                            this.insertDefaultValuesComponent(structure['@guid'], template)
-                                        }
+                                    } else if (vRt != 'lc:RT:bf2:SeriesHub') {
+                                        this.insertDefaultValuesComponent(structure['@guid'], template)
+                                    } else if (template.id == 'id_loc_gov_ontologies_bibframe_relationship__relationship') {
+                                        let propertyPath = [
+                                        {'level': 0, 'propertyURI': 'http://id.loc.gov/ontologies/bibframe/relation'},
+                                        {'level': 1, 'propertyURI': 'http://id.loc.gov/ontologies/bibframe/relationship'},
+                                        ]
+                                        this.insertDefaultValuesComponent(structure['@guid'], template, propertyPath)
                                     }
-                                } else if (vRt != 'lc:RT:bf2:SeriesHub') {
-                                    this.insertDefaultValuesComponent(structure['@guid'], template)
-                                } else if (template.id == 'id_loc_gov_ontologies_bibframe_relationship__relationship') {
-                                    let propertyPath = [
-                                    {'level': 0, 'propertyURI': 'http://id.loc.gov/ontologies/bibframe/relation'},
-                                    {'level': 1, 'propertyURI': 'http://id.loc.gov/ontologies/bibframe/relationship'},
-                                    ]
-                                    this.insertDefaultValuesComponent(structure['@guid'], template, propertyPath)
-                                }
                                 } else if (template.id == 'id_loc_gov_ontologies_bibframe_associatedResource__series_hub'){
                                     // need to go deeper for input transcripbed series status
                                     for (let vRt of template.valueConstraint.valueTemplateRefs) {
@@ -9858,6 +9899,116 @@ export const useProfileStore = defineStore('profile', {
                     }
                 }
             }
+        },
+
+        /**
+       * Add class number to the work
+       *
+       * @param classNum - number to add
+       */
+        addClassNumber: async function(classNum){ // add defaults, populate empty
+            // remove any paranthetical
+            if (classNum.match(/\(.*\)/)){
+                classNum = classNum.replace(/\(.*\)/, "")
+            }
+            // 2025454279
+            let profile = this.activeProfile
+
+            let label = "Classification numbers"
+            let targetComponent = null //this.returnComponentByPropertyLabel('Classification numbers')
+            let lastClassifiction
+
+            for (let rt in profile.rt){
+                for (let pt in profile.rt[rt].pt){
+                    if (profile.rt[rt].pt[pt]['propertyLabel'].toLowerCase() == label.toLowerCase()){
+                        if (rt.includes("lc:RT:bf2:Monograph:Work")){
+                            let temp = profile.rt[rt].pt[pt]
+                            let userValue = temp.userValue
+                            let type = false
+                            try {
+                                type = userValue["http://id.loc.gov/ontologies/bibframe/classification"][0]["@type"]
+                            } catch{
+                                // empty component
+                            }
+                            lastClassifiction = pt
+                            if (type == "http://id.loc.gov/ontologies/bibframe/ClassificationLcc" && !temp.deleted){
+                                targetComponent = temp
+                                break
+                            } else if (!type){
+                                targetComponent = temp
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+
+            let newClass
+            // If no match, need to add component
+            // if (!targetComponent || !this.isEmptyComponent(targetComponent)){
+            let hasClassNumber = false
+            if (targetComponent.userValue["http://id.loc.gov/ontologies/bibframe/classification"]){
+                hasClassNumber = Object.keys(targetComponent.userValue["http://id.loc.gov/ontologies/bibframe/classification"][0]).includes("http://id.loc.gov/ontologies/bibframe/classificationPortion")
+            }
+
+            if ( !targetComponent || hasClassNumber){
+                let structure = this.returnComponentByPropertyLabel('Classification numbers')
+                newClass = await this.duplicateComponentGetId(structure['@guid'], structure, "lc:RT:bf2:Monograph:Work", lastClassifiction)
+                targetComponent = profile.rt["lc:RT:bf2:Monograph:Work"].pt[newClass[0]]
+            }
+
+            let propertyPath = [
+                { level: 0, propertyURI: "http://id.loc.gov/ontologies/bibframe/classification" },
+                { level: 1, propertyURI: "http://id.loc.gov/ontologies/bibframe/classificationPortion" }
+            ]
+
+            let fieldGuid = null
+            try {
+                if ( targetComponent.userValue["http://id.loc.gov/ontologies/bibframe/classification"][0]["http://id.loc.gov/ontologies/bibframe/classificationPortion"]){
+                    // if there's no value in the classification portion this won't work
+                    fieldGuid = targetComponent.userValue["http://id.loc.gov/ontologies/bibframe/classification"][0]["http://id.loc.gov/ontologies/bibframe/classificationPortion"][0]["@guid"]
+                } else {
+                    let id = short.generate()
+                    fieldGuid = id
+                    targetComponent.userValue["http://id.loc.gov/ontologies/bibframe/classification"][0]["http://id.loc.gov/ontologies/bibframe/classificationPortion"] = [
+                        {
+                            '@guid': id
+                        }
+                    ]
+                }
+
+
+            } catch(err){
+                fieldGuid = short.generate()
+            }
+
+            try {
+                // fieldGuid
+                this.setValueLiteral(targetComponent['@guid'], fieldGuid, propertyPath, classNum, null, null)
+
+                // add defaults for LCC
+                let parentStructure = this.returnStructureByComponentGuid(targetComponent['@guid'])
+                if (parentStructure.valueConstraint && parentStructure.valueConstraint.valueTemplateRefs && parentStructure.valueConstraint.valueTemplateRefs.length>0){
+                    for (let vRt of parentStructure.valueConstraint.valueTemplateRefs){
+                        if ( vRt=='lc:RT:bf2:LCC') {
+                            for (let pt of this.rtLookup[vRt].propertyTemplates){
+                                if (pt.valueConstraint.defaults && pt.valueConstraint.defaults.length > 0){
+                                    let struct = this.returnStructureByComponentGuid(targetComponent['@guid'])
+                                    if (vRt != "lc:RT:bf2:SeriesHub"){
+                                        this.insertDefaultValuesComponent(struct['@guid'], pt)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return true
+            } catch(err) {
+                console.error("Couldn't add the class number: ", err)
+            }
+
+            return false
         },
 
     }, // end of methods

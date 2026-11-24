@@ -10,8 +10,12 @@ import utilsExport from '@/lib/utils_export'
 import utilsProfile from '@/lib/utils_profile'
 
 import workflowStorage, { getLastRow, setLastRow } from '@/lib/workflows/storage'
-import { FIELD_SETS_PREFERENCE, selectionOf, sameSelection, resolveSelection, readFieldSets, newFieldSet, upsertFieldSet } from '@/lib/workflows/fieldSets'
-import builtinWorkflows from '@/lib/workflows/builtin'
+import { FIELD_SETS_PREFERENCE, selectionOf, sameSelection, resolveSelection, readFieldSets, newFieldSet, upsertFieldSet, placeComponents } from '@/lib/workflows/fieldSets'
+import builtinWorkflows, { STANDARD_PLACEMENTS } from '@/lib/workflows/builtin'
+
+// in the per workflow preferences (state.preferences, workflow id -> choices) this entry is not a workflow:
+// { keys: [<column width key>] }, the column widths set by hand since columns are fitted to their text
+const OWN_COLUMN_WIDTHS = '@column-widths'
 import { runEnrichments } from '@/lib/workflows/enrichments'
 import { expandComponentColumns, listProfileComponents, sortByProfileOrder, inProfileOrder, findRtId, findComponentPts, recordSummary, typeUriForTemplate, adminMetadataPt, resolveComponentCells, readCellValues, ADMIN_METADATA_COMPONENT_ID, ADMIN_METADATA_TEMPLATE } from '@/lib/workflows/fields'
 import { copyPayload, rememberCopy, recallCopy, forgetCopies, incompatible, writeCellNodes, pastedTypeUris } from '@/lib/workflows/clipboard'
@@ -188,7 +192,9 @@ export const useWorkflowStore = defineStore('workflow', {
     // the cell that was copied (ctrl+c) and is shown with the moving outline {rowId, guid, key, text}, see lib/workflows/clipboard.js
     copying: null,
 
-    // a paste onto a selected column waits here for the user to say how {group, column, payload, populated, empty}
+    // a paste onto a selected column waits here for the user to say how {group, column, payload, all, notDone,
+    // doneRecords, skipDone, types, newType}: `all` and `notDone` are what it would touch ({populated, empty,
+    // skipped, records}) with every record or without the ones marked done, skipDone is the dialog's checkbox
     columnPaste: null,
 
     // the profile store's dataChanged is not about the record for the moment (the Field Colors modal is open)
@@ -298,14 +304,38 @@ export const useWorkflowStore = defineStore('workflow', {
     * @return {void}
     */
     setColumnWidth(key, width, save = true){
+      // which widths were set since the sheet fits its columns to their text, see isOwnColumnWidth
+      let entry = this.preferences[OWN_COLUMN_WIDTHS]
+      let own = (entry && Array.isArray(entry.keys)) ? entry.keys.filter((k) => { return k !== key }) : []
       if (width === null){
         delete this.columnWidths[key]
       } else {
         this.columnWidths[key] = Math.round(width)
+        own.push(key)
+      }
+      if (own.length > 0){
+        this.preferences[OWN_COLUMN_WIDTHS] = { keys: own }
+      } else {
+        delete this.preferences[OWN_COLUMN_WIDTHS]
       }
       if (save){
         workflowStorage.saveColumnWidths(JSON.parse(JSON.stringify(this.columnWidths)))
+        workflowStorage.savePreferences(JSON.parse(JSON.stringify(this.preferences)))
       }
+    },
+
+    /**
+    * Was the remembered width of this kind of column set by hand since the sheet started fitting its
+    * columns to their text (WorkflowGrid.fitColumnsToText)? Such a width is the person's choice and
+    * is kept as it is, wider or narrower than the text. A width from before that was set when
+    * widening a column was the only way to read a value (or the column was just left as it was):
+    * it does not keep the column from being fitted, and is only used when fitting is turned off.
+    * @param {string} key - the kind of column, component id + column key
+    * @return {boolean}
+    */
+    isOwnColumnWidth(key){
+      let own = this.preferences[OWN_COLUMN_WIDTHS]
+      return !!(own && Array.isArray(own.keys) && own.keys.includes(key))
     },
 
     /**
@@ -420,6 +450,26 @@ export const useWorkflowStore = defineStore('workflow', {
     },
 
     /**
+    * Every component of the open sheet's profile with its subfields, for the CSV export: the ones
+    * on the sheet first, in the sheet's order, then the rest of the profile
+    * @return {array} - of {key, component, allColumns, inSheet, shownColumns}, shownColumns is the
+    *   keys of the subfields the sheet shows now (none for a component that is hidden or not on it)
+    */
+    returnExportGroups(){
+      let session = this.activeSession
+      if (!session){ return [] }
+      let groups = this.columnGroups.map((g) => {
+        return { key: g.key, component: g.component, allColumns: g.allColumns, inSheet: true, shownColumns: g.hidden ? [] : g.columns.map((c) => { return c.key }) }
+      })
+      for (let component of this.addableComponents){
+        let allColumns = this.returnComponentColumns(session.definition.profileId, component)
+        if (allColumns.length == 0){ continue }
+        groups.push({ key: component.rt + '|' + component.id, component: component, allColumns: allColumns, inSheet: false, shownColumns: [] })
+      }
+      return groups
+    },
+
+    /**
     * Match the components of a definition up to the profile, drops the ones the profile doesn't have
     * @param {object} definition
     * @return {object|null} - a copy of the definition ready to use, null if the profile is not loaded
@@ -488,6 +538,8 @@ export const useWorkflowStore = defineStore('workflow', {
       }
       // the fields the person last had on a sheet of this workflow, once they have changed them
       this.applyRememberedFields(session)
+      // with the fields a built-in workflow has gained since in their place
+      this.placeStandardFields(session)
       await workflowStorage.saveSession(session)
       this.sessions = await workflowStorage.listSessions()
       return session.id
@@ -517,6 +569,8 @@ export const useWorkflowStore = defineStore('workflow', {
       }
       // every sheet of a workflow shows the fields the person last had on one of them
       this.applyRememberedFields(this.activeSession)
+      // with the fields a built-in workflow has gained since in their place
+      this.placeStandardFields(this.activeSession)
       // pick up where this sheet was left off in this browser: the keyboard goes to that record once
       // it is in (markReady), until then the first record to come in does not take it
       let lastRow = getLastRow(stored.id)
@@ -846,7 +900,46 @@ export const useWorkflowStore = defineStore('workflow', {
       let selection = selectionOf(s)
       if (sameSelection(data.current[s.workflowId], selection)){ return }
       data.current = Object.assign({}, data.current, { [s.workflowId]: selection })
+      // the sheet these come from has the workflow's standard fields in place already (placeStandardFields
+      // ran when it was opened), where they are from here on is the person's doing
+      if (STANDARD_PLACEMENTS[s.workflowId]){
+        data.standard = Object.assign({}, data.standard, { [s.workflowId]: STANDARD_PLACEMENTS[s.workflowId].version })
+      }
       this.writeFieldSetData(data)
+    },
+
+    /**
+    * A built-in workflow can give fields a set place (builtin.STANDARD_PLACEMENTS: color content
+    * after illustrative content on a CIP sheet). The workflow's own list has them there, but a
+    * sheet opens with the fields the person last had, and an older sheet has the list as it was.
+    *  - remembered fields that have not had this version of the placements: the fields are put in,
+    *    or moved to their place (color content was put on the end of the sheet before), and that
+    *    is remembered. This happens once, after it where the field is stays the person's choice
+    *  - no remembered fields (the person never changed them): the sheet has the workflow's list,
+    *    only what is missing from an older sheet's copy of it is put in
+    * @param {object} session
+    * @return {boolean} - did the session's fields change
+    */
+    placeStandardFields(session){
+      if (!session || session.test || !session.workflowId || !session.definition){ return false }
+      let standard = STANDARD_PLACEMENTS[session.workflowId]
+      if (!standard){ return false }
+      let data = this.returnFieldSetData()
+      let remembered = data.current[session.workflowId]
+      let behind = !!remembered && (data.standard[session.workflowId] || 0) < standard.version
+      // remembered and up to date: nothing to do, the fields are as the person has them
+      if (remembered && !behind){ return false }
+      let available = this.returnProfileComponents(session.definition.profileId)
+      // the profile is not there to take a missing field from, leave it for the next time the sheet is opened
+      if (available.length == 0){ return false }
+      let placed = placeComponents(session.definition.components, standard.place, available, behind)
+      if (placed){ session.definition.components = placed }
+      if (behind){
+        data.current = Object.assign({}, data.current, { [session.workflowId]: selectionOf(session) })
+        data.standard = Object.assign({}, data.standard, { [session.workflowId]: standard.version })
+        this.writeFieldSetData(data)
+      }
+      return !!placed
     },
 
     /**
@@ -957,7 +1050,7 @@ export const useWorkflowStore = defineStore('workflow', {
 
     /**
     * Something was scanned (or typed), find the record and add it to the session
-    * @param {string} value - a LCCN, ISBN, barcode or the URL to a record
+    * @param {string} value - a LCCN, ISBN, barcode, FOLIO UUID or the URL to a record
     * @param {boolean} quiet - part of a pasted list: don't move the keyboard to the record when it arrives
     * @param {object} session - the session to add it to, the open sheet unless the builder is testing (testGraph)
     * @return {Promise<boolean>} - did a record get added
@@ -1708,6 +1801,15 @@ export const useWorkflowStore = defineStore('workflow', {
       if (session === this.activeSession){
         let shown = session.definition.components.some((c) => { return c.rt + '|' + c.id === key }) && !(session.hiddenComponents || []).includes(key)
         if (!shown){
+          // not among the sheet's fields at all (a field set without it was applied): in at its standard
+          // place, after illustrative content, rather than on the end. addComponent then shows and remembers it
+          let standard = STANDARD_PLACEMENTS[session.workflowId]
+          let placed = standard ? placeComponents(session.definition.components, standard.place.filter((p) => { return p.rt + '|' + p.id === key }), [component], false) : null
+          if (placed){
+            session.definition.components = placed
+            // the selection is by column position, it would land on a different column now
+            this.selectedCell = null
+          }
           this.addComponent(component)
           this.notify('Put on the sheet: ' + component.label + ', set to color from the physical description', 'info')
         }
@@ -2096,13 +2198,13 @@ export const useWorkflowStore = defineStore('workflow', {
     * CIP steps) into a throwaway session, run the graph on it, and report what it did. The record is let
     * go afterwards, nothing is stored and the open sheet is not touched.
     * @param {object} definition - the builder's draft (profileId, components, enrichments, graph)
-    * @param {string} identifier - a LCCN, ISBN, barcode or record URL
+    * @param {string} identifier - a LCCN, ISBN, barcode, FOLIO UUID or record URL
     * @return {object} - { identifier, error, label, lccn, pickReason, dropped, reason, log, changes }
     */
     async testGraph(definition, identifier){
       identifier = (identifier || '').trim()
       let result = { identifier: identifier, error: null, label: null, lccn: null, pickReason: null, dropped: false, reason: null, log: [], changes: 0 }
-      if (identifier == ''){ result.error = 'Type a LCCN, ISBN or barcode first'; return result }
+      if (identifier == ''){ result.error = 'Type a LCCN, ISBN, barcode or FOLIO UUID first'; return result }
       if (this.testSession){ result.error = 'A test is already running'; return result }
       let resolved = this.resolveDefinition(definition)
       if (!resolved){ result.error = 'The profile ' + definition.profileId + ' is not loaded'; return result }
@@ -2152,22 +2254,77 @@ export const useWorkflowStore = defineStore('workflow', {
       return result
     },
 
-    removeRow(rowId){
+    /**
+    * Take a record off its sheet. The record itself is not deleted.
+    * @param {string} rowId
+    * @param {boolean} undoable - the user took it off (the X on the record): it goes on the undo stack
+    *   and ctrl+z puts it back where it was, as it was. Otherwise (a scan that found nothing, a record
+    *   the graph dropped) it is gone, and its history with it.
+    * @return {void}
+    */
+    removeRow(rowId, undoable = false){
       let s = this.sessionFor(rowId)
       if (!s){ return }
+      let index = s.rows.findIndex((r) => { return r.id === rowId })
+      if (index < 0){ return }
+      if (undoable && s === this.activeSession){
+        // the record's own changes stay on the stack under this, they can be undone again once it is back
+        undoStack.push({ kind: 'remove', rowId: rowId, row: s.rows[index], index: index, editKey: null, group: null })
+        if (undoStack.length > HISTORY_LIMIT){ undoStack.shift() }
+        redoStack = []
+      } else {
+        undoStack = undoStack.filter((e) => { return e.rowId !== rowId })
+        redoStack = redoStack.filter((e) => { return e.rowId !== rowId })
+        baseline.delete(rowId)
+      }
+      this.historySize = { undo: undoStack.length, redo: redoStack.length }
+      this.detachRow(s, rowId)
+    },
+
+    /**
+    * The part of removing a record that is the same whether it can be undone or not: let go of
+    * whatever was pointing at it and take it out of the session's rows
+    * @param {object} s - the session
+    * @param {string} rowId
+    * @return {void}
+    */
+    detachRow(s, rowId){
       if (this.editingCell && this.editingCell.rowId === rowId){ this.editingCell = null }
       if (this.selectedCell && this.selectedCell.rowId === rowId){ this.selectedCell = null }
       if (this.copying && this.copying.rowId === rowId){ this.copying = null }
-      undoStack = undoStack.filter((e) => { return e.rowId !== rowId })
-      redoStack = redoStack.filter((e) => { return e.rowId !== rowId })
-      baseline.delete(rowId)
-      this.historySize = { undo: undoStack.length, redo: redoStack.length }
       if (this.activeRowId === rowId){
         this.activeRowId = null
         useProfileStore().prepareForNewRecord()
       }
       s.rows = s.rows.filter((r) => { return r.id !== rowId })
       if (s === this.activeSession){ this.persistSession() }
+    },
+
+    /**
+    * Undo / redo of a record taken off the sheet with its X (the 'remove' entries of the stacks):
+    * undoing puts the record back where it was, with its edits, redoing takes it off again
+    * @param {object} entry - { kind: 'remove', rowId, row, index }
+    * @param {boolean} redo
+    * @return {boolean} - was it done
+    */
+    undoRemove(entry, redo){
+      let s = this.activeSession
+      if (!s){ return false }
+      let index = s.rows.findIndex((r) => { return r.id === entry.rowId })
+      if (redo){
+        if (index < 0){ return false }
+        entry.row = s.rows[index]
+        entry.index = index
+        this.detachRow(s, entry.rowId)
+        return true
+      }
+      if (index > -1){ return false }
+      s.rows.splice(Math.min(entry.index, s.rows.length), 0, entry.row)
+      let row = this.returnRow(entry.rowId)
+      // it was taken off while it was still coming in (or had failed to): start over
+      if (row && row.status !== 'ready'){ this.loadRow(row.id) }
+      this.persistSession()
+      return true
     },
 
     toggleDone(rowId){
@@ -2250,7 +2407,8 @@ export const useWorkflowStore = defineStore('workflow', {
     },
 
     /**
-    * Take back the last change (ctrl+z), or put it back again (shift+ctrl+z)
+    * Take back the last change (ctrl+z), or put it back again (shift+ctrl+z). A change is an edit
+    * to a record, or a record taken off the sheet with its X (removeRow).
     * @param {boolean} redo
     * @return {void}
     */
@@ -2273,9 +2431,18 @@ export const useWorkflowStore = defineStore('workflow', {
       let group = entries.length > 1 ? short.generate() : null
       let restored = 0
       let lastRow = null
+      // a record put back on the sheet, or taken off it again
+      let moved = null
       restoring = true
       try {
         for (let e of entries){
+          if (e.kind === 'remove'){
+            if (this.undoRemove(e, redo)){
+              to.push(e)
+              moved = e.row
+            }
+            continue
+          }
           let row = this.returnRow(e.rowId)
           if (!row || row.status != 'ready'){ continue }
           if (!(await this.activateRow(e.rowId))){ continue }
@@ -2291,6 +2458,16 @@ export const useWorkflowStore = defineStore('workflow', {
         restoring = false
       }
       this.historySize = { undo: undoStack.length, redo: redoStack.length }
+      if (moved){
+        let name = '"' + (moved.label || moved.scanned) + '"'
+        if (redo){
+          this.notify('Took ' + name + ' off the sheet again', 'info')
+        } else {
+          if (moved.status === 'ready'){ this.selectCell(moved.id, 0, 0) }
+          this.notify('Put ' + name + ' back on the sheet', 'info')
+        }
+        return
+      }
       if (restored == 0){ return }
       // show where it happened
       if (lastRow && (!this.selectedCell || this.selectedCell.rowId !== lastRow.id)){ this.selectCell(lastRow.id, 0, 0) }
@@ -2484,40 +2661,71 @@ export const useWorkflowStore = defineStore('workflow', {
       let typeCell = Object.values(this.returnComponentCells(this.activeSession.definition.profileId, group.component)).filter((c) => { return c.kind == 'type' && c.depth == 0 })[0]
       let types = typeCell ? typeCell.options : []
       let newType = (payload.templateId && types.some((t) => { return t.id === payload.templateId })) ? payload.templateId : (typeCell && typeCell.active ? typeCell.active.id : null)
+      // what the paste would touch, with every record and with the ones marked done left out
+      let countsFor = (skipDone) => {
+        let mine = targets.filter((t) => { return !skipDone || !t.done })
+        let fits = mine.filter((t) => { return !incompatible(payload, t.cell) })
+        return {
+          populated: fits.filter((t) => { return t.populated }).length,
+          empty: fits.filter((t) => { return !t.populated }).length,
+          skipped: mine.length - fits.length,
+          records: this.activeSession.rows.filter((r) => { return r.status == 'ready' && r.profile && (!skipDone || !r.done) && findComponentPts(r.profile, group.component).length > 0 }).length,
+        }
+      }
+      let all = countsFor(false)
+      let notDone = countsFor(true)
+      let pref = this.preferences[this.activeSession.workflowId]
       this.columnPaste = {
         group: group,
         column: column,
         payload: payload,
-        populated: compatible.filter((t) => { return t.populated }).length,
-        empty: compatible.filter((t) => { return !t.populated }).length,
-        skipped: targets.length - compatible.length,
-        records: this.activeSession.rows.filter((r) => { return r.status == 'ready' && r.profile && findComponentPts(r.profile, group.component).length > 0 }).length,
+        all: all,
+        notDone: notDone,
+        doneRecords: all.records - notDone.records,
+        // the choice made the last time is the one the dialog comes up with
+        skipDone: !!(pref && pref.pasteSkipDone) && all.records > notDone.records,
         types: types,
         newType: newType,
       }
     },
 
     /**
-    * Every cell down a column that could take a value: one per component line of each loaded record
-    * @return {array} - of {rowId, pt, cell, populated}
+    * The "skip the records marked done" box of the paste down a column dialog, remembered for the workflow
+    * @param {boolean} on
+    * @return {void}
     */
-    columnPasteTargets(group, column){
+    setColumnPasteSkipDone(on){
+      if (!this.columnPaste || !this.activeSession){ return }
+      this.columnPaste.skipDone = !!on
+      this.setWorkflowPreference(this.activeSession.workflowId, 'pasteSkipDone', on ? true : null)
+    },
+
+    /**
+    * Every cell down a column that could take a value: one per component line of each loaded record
+    * @param {object} group
+    * @param {object} column
+    * @param {boolean} skipDone - leave out the records marked done
+    * @return {array} - of {rowId, done, pt, cell, populated}, done is the record's
+    */
+    columnPasteTargets(group, column, skipDone = false){
       let rtLookup = useProfileStore().rtLookup
       let lookupConfig = useConfigStore().lookupConfig
       let targets = []
       for (let row of this.activeSession.rows){
         if (row.status != 'ready' || !row.profile){ continue }
+        if (skipDone && row.done){ continue }
         for (let pt of findComponentPts(row.profile, group.component)){
           let cell = resolveComponentCells(pt, rtLookup, lookupConfig)[column.key]
           if (!cell || cell.kind != 'field'){ continue }
-          targets.push({ rowId: row.id, pt: pt, cell: cell, populated: readCellValues(pt, cell).length > 0 })
+          targets.push({ rowId: row.id, done: !!row.done, pt: pt, cell: cell, populated: readCellValues(pt, cell).length > 0 })
         }
       }
       return targets
     },
 
     /**
-    * Paste down the selected column, the way the user chose
+    * Paste down the selected column, the way the user chose. With the dialog's "skip the records
+    * marked done" box checked (columnPaste.skipDone) those records are left as they are.
     * @param {string} how - 'overwrite' (only where there is a value) | 'fill' (everywhere, over what is there) | 'add' (beside what is there)
     *   | 'new' (another one of the component on every record, of the Type picked in the dialog, holding the value)
     * @return {void}
@@ -2537,12 +2745,13 @@ export const useWorkflowStore = defineStore('workflow', {
         if (how == 'new'){
           for (let row of this.activeSession.rows){
             if (row.status != 'ready' || !row.profile || findComponentPts(row.profile, ask.group.component).length == 0){ continue }
+            if (ask.skipDone && row.done){ continue }
             if (!(await this.activateRow(row.id))){ continue }
             let result = await this.pasteAsNewComponent(ask.group, ask.column, ask.payload, ask.newType)
             if (result.done){ done++ } else { skipped++ }
           }
         }
-        for (let target of (how == 'new') ? [] : this.columnPasteTargets(ask.group, ask.column)){
+        for (let target of (how == 'new') ? [] : this.columnPasteTargets(ask.group, ask.column, ask.skipDone)){
           if (incompatible(ask.payload, target.cell)){ continue }
           if (how == 'overwrite' && !target.populated){ continue }
           if (!(await this.activateRow(target.rowId))){ continue }
@@ -2562,12 +2771,13 @@ export const useWorkflowStore = defineStore('workflow', {
         historyGroup = null
         this.busy = previousBusy
       }
+      let leftAlone = (ask.skipDone && ask.doneRecords > 0) ? ', the ' + ask.doneRecords + ' ' + (ask.doneRecords == 1 ? 'record' : 'records') + ' marked done left as ' + (ask.doneRecords == 1 ? 'it was' : 'they were') : ''
       if (how == 'new'){
         let typeLabel = (ask.types.filter((t) => { return t.id === ask.newType })[0] || {}).label
         let what = (typeLabel ? '"' + typeLabel + '"' : '"' + ask.group.component.label + '"')
-        this.notify('Added a new ' + what + ' with "' + ask.payload.text + '" to ' + done + ' ' + (done == 1 ? 'record' : 'records') + (skipped > 0 ? ', ' + skipped + ' skipped ("' + ask.column.label + '" is not a field of it or takes another kind of value)' : ''), skipped > 0 && done == 0 ? 'error' : 'info')
+        this.notify('Added a new ' + what + ' with "' + ask.payload.text + '" to ' + done + ' ' + (done == 1 ? 'record' : 'records') + (skipped > 0 ? ', ' + skipped + ' skipped ("' + ask.column.label + '" is not a field of it or takes another kind of value)' : '') + leftAlone, skipped > 0 && done == 0 ? 'error' : 'info')
       } else {
-        this.notify('Pasted "' + ask.payload.text + '" into ' + done + ' ' + (done == 1 ? 'cell' : 'cells'), 'info')
+        this.notify('Pasted "' + ask.payload.text + '" into ' + done + ' ' + (done == 1 ? 'cell' : 'cells') + leftAlone, 'info')
       }
     },
 
