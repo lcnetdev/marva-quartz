@@ -941,7 +941,6 @@ export default {
     newSearch: function (v) {
       this.subjectString = v
       this.subjectStringChanged()
-      console.info("search2?")
       this.searchApis(v, v, this)
     },
 
@@ -995,7 +994,6 @@ export default {
      * @param {obj} incomingSubjects - the existing subject data
      */
     buildLookupComponents: function (incomingSubjects) {
-      console.info("buildLookupComponents: ", incomingSubjects)
       if (!incomingSubjects || typeof incomingSubjects == "undefined") {
         return
       }
@@ -1029,14 +1027,11 @@ export default {
           }
         }
       } else {
-        console.info("\t complex subject: ", incomingSubjects)
         // dealing with a complex subject
 
         // if there's a component list, use that to build the component lookup
         if (incomingSubjects["http://www.loc.gov/mads/rdf/v1#componentList"] && !incomingSubjects['@id']){
-          console.info("\t building from componentList")
           for (let idx in incomingSubjects["http://www.loc.gov/mads/rdf/v1#componentList"]){
-            console.info("\t idx: ", idx)
             this.componetLookup[idx] = {}
             try {
               let item = incomingSubjects["http://www.loc.gov/mads/rdf/v1#componentList"][idx]
@@ -1045,12 +1040,6 @@ export default {
               let marcKey = item["http://id.loc.gov/ontologies/bflc/marcKey"][0]["http://id.loc.gov/ontologies/bflc/marcKey"]
               let type = item["@type"]
 
-              console.info("\t item: ", item)
-              console.info("\t label: ", label)
-              console.info("\t uri: ", uri)
-              console.info("\t marcKey: ", marcKey)
-              console.info("\t type: ", type)
-
               this.componetLookup[idx][label] = {
                 label: label,
                 literal: false,
@@ -1058,8 +1047,6 @@ export default {
                 marcKey: marcKey,
                 type: type
               }
-
-              console.info("\t built: ", this.componetLookup)
             } catch(err){
               console.error(err)
             }
@@ -1187,10 +1174,6 @@ export default {
         let nonLatinMarcKey = null
 
         let tempSs = ss.replaceAll("‑", "-")
-
-        console.info("\t\t id: ", id)
-        console.info("\t\t offset: ", offset)
-        console.info("\t\t componetLookup: ", this.componetLookup)
 
         if (this.componetLookup[id + offset] && this.componetLookup[id + offset][ss]) {
           literal = this.componetLookup[id + offset][ss].literal
@@ -1469,7 +1452,6 @@ export default {
           }
 		}
     } else if (mode == 'ENTITIES'){
-      console.info("flip to entities")
       // change "--" to other "--"	this might be the one -> "‑‑"
       this.subjectString = this.subjectString.replace("--", "‑‑")
       let savedComponents = JSON.parse(JSON.stringify(this.components))
@@ -1612,7 +1594,6 @@ export default {
       }
 
       if (this.activeComponent && this.activeComponent.label) {
-        console.info("search3?")
         this.searchApis(this.activeComponent.label, this.subjectString, this)
       }
 
@@ -1670,7 +1651,6 @@ export default {
 
     // some context messing here, pass the debounce func a ref to the vue "this" as that to ref in the function callback
     searchApis: debounce(async (searchString, searchStringFull, that) => {
-      console.info("search: ", searchString)
       that.pickCurrent = null //reset the current selection when the search changes
 
       that.searchResults = null
@@ -2736,13 +2716,11 @@ export default {
     },
 
     subjectStringChanged: async function (event) {
-      console.info("stringChanged")
       this.subjectString = this.subjectString.replaceAll("—", "--")
       this.validateOkayToAdd()
 
       //fake the "click" so the results panel populates
       if (this.initialLoad == true) {
-        console.info("initial Load")
         let pieces = this.$refs.subjectInput.value.replace("—", "--").split("--")
         let lastPiece = pieces.at(-1)
         this.searchApis(lastPiece, this.$refs.subjectInput.value.replace("—", "--"), this)
@@ -3231,7 +3209,6 @@ export default {
 
 
   updated: function () {
-    console.info("update")
     // preselect the search type, if a children's subject
     if (this.searchType.includes("Childrens")) {
       this.searchMode = "CHILD"
@@ -3260,8 +3237,6 @@ export default {
       }
     }
 
-    console.info("incomingSubjects: ", incomingSubjects)
-
     let searchValue = this.searchValue
     if (!searchValue) { return }
     searchValue = searchValue.replaceAll("—", "--")
@@ -3270,23 +3245,15 @@ export default {
       searchValue = searchValue.replace("---", "‑--")
     }
 
-    console.info("components: ", this.components)
-    console.info("searchValue: ", searchValue.split("--"))
-
-
     //When there is existing data, we need to make sure that the number of components matches
     // the number subjects in the searchValue
     if (searchValue && this.components.length != searchValue.split("--").length && !searchValue.endsWith('--')) {
-      console.info("here?")
       this.buildLookupComponents(incomingSubjects)
       this.buildComponents(searchValue)
       this.initialLoad = false
       this.subjectStringChanged()
       this.activeComponentIndex = 0
       this.activeComponent = this.components[this.activeComponentIndex]
-
-      console.info("this.componetLookup: ", this.componetLookup)
-      console.info("components2: ", this.components)
     }
 
     // this supports loading existing information into the forms
@@ -3299,7 +3266,6 @@ export default {
         this.linkModeTextChange({ key: 'Enter', shiftKey: false })
 
         //Do the search for build mode
-        console.info("search1?")
         this.searchResults = this.searchApis(this.components[0].label, this.authorityLookupLocal, this)
 
         //Wait for the search results
