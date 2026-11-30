@@ -78,7 +78,7 @@
             <SearchResultOption
                 searchType="subjectsChildrenComplex"
                 label="CYAC Complex"
-                index="ix"
+                index="(subjectsChildren.subjectsSimple.length + searchResults.names.length + ix)"
                 :searchResults="searchResults"
                 :pickLookup="pickLookup"
                 @selectContext="selectContext"
