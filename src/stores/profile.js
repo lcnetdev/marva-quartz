@@ -9413,6 +9413,20 @@ export const useProfileStore = defineStore('profile', {
             }
         },
 
+    /**
+     * Save a staging record to production database for use in production
+     */
+    saveToProd: async function(){
+        const recordCopy = JSON.parse(JSON.stringify(this.activeProfile))
+
+        let xml = await utilsExport.buildXML(recordCopy)
+        console.info("xml: ", xml)
+        let saved = false
+        if (!this.isTestEnv()){  //Don't try to save if in test env
+            saved = await utilsNetwork.saveRecord(xml.xlmStringBasic, recordCopy.eId) // update this to swap save destination
+        }
+        console.info("saved: ", saved)
+    },
 
         /**
      * Derive a new instance.

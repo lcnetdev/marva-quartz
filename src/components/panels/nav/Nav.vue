@@ -505,6 +505,11 @@ export default {
                 text: 'Derive New Record',
                 click: () => { this.deriveRecord() },
                 icon: "file_copy"
+              },
+              {
+                text: 'Save Record to Production',
+                click: () => { this.profileStore.saveToProd() },
+                icon: "file_copy"
               }
             ]
           }
