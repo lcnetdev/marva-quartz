@@ -1029,11 +1029,11 @@ export default {
           }
         }
       } else {
-        console.info("\t complex subject")
+        console.info("\t complex subject: ", incomingSubjects)
         // dealing with a complex subject
 
         // if there's a component list, use that to build the component lookup
-        if (incomingSubjects["http://www.loc.gov/mads/rdf/v1#componentList"]){
+        if (incomingSubjects["http://www.loc.gov/mads/rdf/v1#componentList"] && !incomingSubjects['@id']){
           console.info("\t building from componentList")
           for (let idx in incomingSubjects["http://www.loc.gov/mads/rdf/v1#componentList"]){
             console.info("\t idx: ", idx)
