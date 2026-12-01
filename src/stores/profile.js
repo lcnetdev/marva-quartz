@@ -8614,7 +8614,7 @@ export const useProfileStore = defineStore('profile', {
                     let data = userValue["http://id.loc.gov/ontologies/bibframe/genreForm"] ? userValue["http://id.loc.gov/ontologies/bibframe/genreForm"][0] : {}
                     let type = data['@type']
 
-                    if (data['@id'].includes('authorities/genreForm')) { return true }
+                    if (data['@id'] && data['@id'].includes('authorities/genreForm')) { return true }
 
                     if (data["http://id.loc.gov/ontologies/bibframe/source"]) {
                         let source = data["http://id.loc.gov/ontologies/bibframe/source"][0]
@@ -8725,11 +8725,18 @@ export const useProfileStore = defineStore('profile', {
 
             let classCount = 0
             let classHidden = 0
-            let genreHidden = 0
             let classLast = null
             let classFirst = false
             let classList = []
             let classProfile = null
+
+            let genreCount = 0
+            let genreHidden = 0
+            let genreLast = null
+            let genreFirst = false
+            let genreList = []
+            let genreProfile = null
+
 
             for (let rt in profile.rt) {
                 for (let pt in profile.rt[rt].pt) {
@@ -8748,9 +8755,7 @@ export const useProfileStore = defineStore('profile', {
                         subjectLast = comp
                         subjectList.push(comp)
                         subjectProfile = rt
-                    }
-
-                    if (pt.includes("id_loc_gov_ontologies_bibframe_classification__classification_numbers")) {
+                    } else if (pt.includes("id_loc_gov_ontologies_bibframe_classification__classification_numbers")) {
                         if (!classFirst) {
                             classFirst = pt
                         }
@@ -8764,12 +8769,26 @@ export const useProfileStore = defineStore('profile', {
                         classLast = comp
                         classList.push(comp)
                         classProfile = rt
+                    } else if (pt.includes("id_loc_gov_ontologies_bibframe_genreForm__genreform")){
+                        if (!genreFirst){
+                            genreFirst = pt
+                        }
+                        let comp = profile.rt[rt].pt[pt]
+                        if (comp.deleted == undefined || (Object.keys(comp).includes('deleted') && comp.deleted != true)){
+                            genreCount++
+                        }
+                        if (comp.hideGenre){
+                            genreHidden++
+                        }
+                        genreLast = comp
+                        genreList.push(comp)
+                        genreProfile = rt
                     }
 
-                    // hidden genre/forms are only counted, no empty component is added for them
-                    if (profile.rt[rt].pt[pt].hideGenre) {
-                        genreHidden++
-                    }
+                    // // hidden genre/forms are only counted, no empty component is added for them
+                    // if (profile.rt[rt].pt[pt].hideGenre) {
+                    //     genreHidden++
+                    // }
                 }
             }
 
@@ -8808,6 +8827,23 @@ export const useProfileStore = defineStore('profile', {
 
                 // remove the last classNum
                 profile.rt[classProfile].ptOrder.splice(posLast + 2, 1)
+            }
+
+            let showingGenre = genreCount - genreHidden
+            if (showingGenre == 0 && genreLast) {
+                // add an empty classNum component
+                // componentGuid, structure
+                this.duplicateComponent(genreLast["@guid"], this.returnStructureByGUID(genreLast["@guid"]))
+
+                // make sure this new component is first
+                let posFirst = profile.rt[genreProfile].ptOrder.indexOf(genreFirst)
+                let posLast = profile.rt[genreProfile].ptOrder.indexOf(genreLast.id)
+                let newPropertyId = profile.rt[genreProfile].ptOrder.at(posLast + 1)
+
+                profile.rt[genreProfile].ptOrder.splice(Number(posFirst), 0, newPropertyId)
+
+                // remove the last classNum
+                profile.rt[genreProfile].ptOrder.splice(posLast + 2, 1)
             }
 
             if (subjectHidden > 0) {
