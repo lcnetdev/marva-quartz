@@ -9423,6 +9423,51 @@ export const useProfileStore = defineStore('profile', {
             }
         },
 
+        /**
+        * Which of a classification component's templates (LCC, Dewey, NLM, other) it is on, going by
+        * the record and not by the template <select> of the editor. For adding default values while
+        * a record is loading: the editor is not drawn yet, so there is no <select> to ask.
+        *
+        * @param {object} pt - the classification component
+        * @return {string|null} - the template id. A component with nothing in it starts as an LC class
+        *   number. null when it has a type that none of its templates is for: there are no defaults for it
+        */
+        returnClassificationTemplateId: function (pt) {
+            let refs = (pt && pt.valueConstraint && Array.isArray(pt.valueConstraint.valueTemplateRefs)) ? pt.valueConstraint.valueTemplateRefs : []
+            let values = (pt && pt.userValue) ? pt.userValue[pt.propertyURI] : null
+            let type = (Array.isArray(values) && values[0] && values[0]['@type']) ? values[0]['@type'] : null
+            if (!type) {
+                type = 'http://id.loc.gov/ontologies/bibframe/ClassificationLcc'
+            }
+            for (let ref of refs) {
+                if (this.rtLookup[ref] && this.rtLookup[ref].resourceURI === type) {
+                    return ref
+                }
+            }
+            return null
+        },
+
+        /**
+        * Add the default values of one field of a classification template to a classification
+        * component, when that is the template the component is on (returnClassificationTemplateId).
+        * A Dewey number gets the Dewey defaults and stays a Dewey number, it is not made an LC one.
+        *
+        * @param {object} pt - the classification component
+        * @param {string} templateId - the template the field is from, one of the component's valueTemplateRefs
+        * @param {object} template - the field (a propertyTemplate of that template) that has default values
+        * @return {boolean} - were they added
+        */
+        insertClassificationDefaults: function (pt, templateId, template) {
+            if (templateId !== this.returnClassificationTemplateId(pt)) { return false }
+            this.insertDefaultValuesComponent(pt['@guid'], template)
+            // an empty component has no type yet, give it the one of its template
+            let values = pt.userValue[pt.propertyURI]
+            if (Array.isArray(values) && values[0] && !values[0]['@type']) {
+                values[0]['@type'] = this.rtLookup[templateId].resourceURI
+            }
+            return true
+        },
+
         addAllDefaults: function () {
             for (let rt in this.activeProfile.rt) {
                 for (let pt in this.activeProfile.rt[rt].pt) {
@@ -9467,11 +9512,7 @@ export const useProfileStore = defineStore('profile', {
                                         } else if (rt.includes(":Ibc:Work")) { // IBC only has 1 option
                                             this.insertDefaultValuesComponent(structure['@guid'], template)
                                         } else { // happening from pref, DOM isn't loaded yet
-                                            target = "lc:RT:bf2:LCC"
-                                            if (target == vRt) {
-                                                this.insertDefaultValuesComponent(structure['@guid'], template)
-                                                structure.userValue['http://id.loc.gov/ontologies/bibframe/classification'][0]['@type'] = "http://id.loc.gov/ontologies/bibframe/ClassificationLcc"
-                                            }
+                                            this.insertClassificationDefaults(structure, vRt, template)
                                         }
 
                                     } else if (structure.propertyURI == 'http://id.loc.gov/ontologies/bibframe/subject') {

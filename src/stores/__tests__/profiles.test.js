@@ -358,3 +358,84 @@ describe('genre/form term and thesaurus (non-LCGFT)', () => {
     expect(second[SOURCE].map((s) => s['@id'])).toEqual([OLAC])
   })
 })
+
+describe('default values for a classification while a record loads (no template <select> on screen yet)', () => {
+  const rt = 'lc:RT:bf2:Monograph:Work'
+  const ptId = 'id_loc_gov_ontologies_bibframe_classification__classification_numbers'
+  const classification = 'http://id.loc.gov/ontologies/bibframe/classification'
+  const classificationPortion = 'http://id.loc.gov/ontologies/bibframe/classificationPortion'
+  const assigner = 'http://id.loc.gov/ontologies/bibframe/assigner'
+  const status = 'http://id.loc.gov/ontologies/bibframe/status'
+  const bf = 'http://id.loc.gov/ontologies/bibframe/'
+
+  // the classification component of a record, holding a number of the given type
+  const load = (type) => {
+    let profile = JSON.parse(JSON.stringify(mockMonographProfile))
+    useProfileStore().activeProfile = profile
+    const pt = profile.rt[rt].pt[ptId]
+    if (type) {
+      pt.userValue[classification] = [{
+        '@guid': 'testclass1',
+        '@type': type,
+        [classificationPortion]: [{ '@guid': 'testclass2', [classificationPortion]: '791.43/0233092' }],
+      }]
+    }
+    return pt
+  }
+
+  // the same loop addAllDefaults and the load screen run for a classification
+  const addDefaults = async (pt) => {
+    for (let vRt of pt.valueConstraint.valueTemplateRefs) {
+      for (let template of useProfileStore().rtLookup[vRt].propertyTemplates) {
+        if (template.valueConstraint.defaults && template.valueConstraint.defaults.length > 0) {
+          useProfileStore().insertClassificationDefaults(pt, vRt, template)
+        }
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    return pt.userValue[classification][0]
+  }
+
+  it('finds the template from the type in the record', () => {
+    const store = useProfileStore()
+    expect(store.returnClassificationTemplateId(load(bf + 'ClassificationDdc'))).toBe('lc:RT:bf2:DDC')
+    expect(store.returnClassificationTemplateId(load(bf + 'ClassificationLcc'))).toBe('lc:RT:bf2:LCC')
+    expect(store.returnClassificationTemplateId(load(bf + 'ClassificationNlm'))).toBe('lc:RT:bf2:NLM')
+    // an empty component starts as an LC class number
+    expect(store.returnClassificationTemplateId(load(null))).toBe('lc:RT:bf2:LCC')
+    expect(store.returnClassificationTemplateId(load('http://example.org/NotAClassification'))).toBe(null)
+  })
+
+  it('keeps a Dewey number a Dewey number', async () => {
+    const value = await addDefaults(load(bf + 'ClassificationDdc'))
+
+    expect(value['@type']).toBe(bf + 'ClassificationDdc')
+    expect(value[classificationPortion][0][classificationPortion]).toBe('791.43/0233092')
+    // "used by assigner" is a default of the LCC template only
+    expect(value[status]).toBeUndefined()
+    // and the Dewey template's own defaults are there
+    expect(value[assigner][0]['@id']).toBe('http://id.loc.gov/vocabulary/organizations/dlc')
+  })
+
+  it('gives an LC class number the LCC defaults', async () => {
+    const value = await addDefaults(load(bf + 'ClassificationLcc'))
+
+    expect(value['@type']).toBe(bf + 'ClassificationLcc')
+    expect(value[status][0]['@id']).toBe('http://id.loc.gov/vocabulary/mstatus/uba')
+  })
+
+  it('makes an empty component an LC class number with the LCC defaults', async () => {
+    const value = await addDefaults(load(null))
+
+    expect(value['@type']).toBe(bf + 'ClassificationLcc')
+    expect(value[status][0]['@id']).toBe('http://id.loc.gov/vocabulary/mstatus/uba')
+  })
+
+  it('leaves a number of a type it has no template for alone', async () => {
+    const value = await addDefaults(load('http://example.org/NotAClassification'))
+
+    expect(value['@type']).toBe('http://example.org/NotAClassification')
+    expect(value[status]).toBeUndefined()
+    expect(value[assigner]).toBeUndefined()
+  })
+})
