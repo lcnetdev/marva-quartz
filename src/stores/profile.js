@@ -9423,12 +9423,12 @@ export const useProfileStore = defineStore('profile', {
         console.info("xml: ", xml)
         let saved = false
         if (!this.isTestEnv()){  //Don't try to save if in test env
-            saved = await utilsNetwork.saveRecord(xml.xlmStringBasic, recordCopy.eId) // update this to swap save destination
+            saved = await utilsNetwork.saveRecord(xml.xlmStringBasic, recordCopy.eId, true) // update this to swap save destination
         }
         console.info("saved: ", saved)
     },
 
-        /**
+    /**
      * Derive a new instance.
      *
      * @instOnly {String}: whether to create a new instance, or derive a new record. If it's only a new instance, value is for the profile form `lc:RT:bf2:Monograph:Instance`

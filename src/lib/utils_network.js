@@ -3031,7 +3031,7 @@ const utilsNetwork = {
     * @return {void} -
     */
 
-    saveRecord: async function(xml, eId){
+    saveRecord: async function(xml, eId, forceProd=false){
       const putMethod = {
         method: 'PUT', // Method itself
         headers: {
@@ -3043,6 +3043,13 @@ const utilsNetwork = {
       }
       // console.log(putMethod)
       let url = useConfigStore().returnUrls.ldpjs +'ldp/' + eId
+      if (forceProd){
+        url = url.replace("/api-staging/", "/api-production/")
+      }
+
+      console.info("url: ", url)
+
+      // return false
 
       let saved = false
 
@@ -3074,7 +3081,7 @@ const utilsNetwork = {
         }) // Do something with the error
 
         return saved
-     },
+    },
 
     /**
     * Retrive the UNPOSTED record from the back end
