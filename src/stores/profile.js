@@ -7341,10 +7341,7 @@ export const useProfileStore = defineStore('profile', {
          * @param {string} guid - The GUID of the component
          */
         addToComponentLibrary: async function (guid) {
-            console.info("addToComponentLibrary")
             let structure = JSON.parse(JSON.stringify(this.returnStructureByComponentGuid(guid)))
-
-            console.info("structure: ", structure)
 
             // clean up component property values for storage
             structure['@guid'] = null
@@ -7552,8 +7549,6 @@ export const useProfileStore = defineStore('profile', {
                                     }
                                 }
                             }
-
-                            console.info("adding: ", ptObjFound)
 
                             if (ptObjFound != false) {
                                 console.log("Found orignal here:", ptObjFound)
