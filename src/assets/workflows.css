@@ -503,6 +503,60 @@ html.wf-theme .v-popper--theme-dropdown .v-popper__arrow-outer {
   color: var(--wf-muted-color);
 }
 
+/* the Actions menu (the bolt in the bar): adding new blank records */
+.wf-actions-menu {
+  padding: 0.6em 0.9em;
+  font-size: 13px;
+  max-width: 30em;
+}
+.wf-actions-menu p {
+  margin: 0.5em 0 0 0;
+  color: var(--wf-muted-color);
+}
+.wf-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2em;
+  margin-top: 0.3em;
+}
+.wf-actions-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.4em 0.9em;
+  border: solid 1px var(--wf-accent-color);
+  border-radius: 4px;
+  background: var(--wf-accent-color);
+  color: var(--wf-on-accent-color);
+  font-size: 1em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wf-actions-item .material-icons {
+  font-size: 1.2em;
+}
+.wf-actions-item:disabled,
+.wf-actions-multiple .wf-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.wf-actions-multiple {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
+}
+.wf-actions-multiple input {
+  width: 4em;
+  padding: 0.35em 0.4em;
+  border: solid 1px var(--wf-field-border-color);
+  border-radius: 4px;
+  background: var(--wf-button-background);
+  color: var(--wf-button-color);
+  font-size: 1em;
+}
+
 /* the MARC preview popover on a record's MARC button */
 .wf-marc-popover {
   max-width: min(60vw, 70em);

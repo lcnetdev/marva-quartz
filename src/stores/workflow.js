@@ -8,6 +8,7 @@ import utilsNetwork from '@/lib/utils_network'
 import utilsParse from '@/lib/utils_parse'
 import utilsExport from '@/lib/utils_export'
 import utilsProfile from '@/lib/utils_profile'
+import utilsBlankRecord from '@/lib/utils_blank_record'
 
 import workflowStorage, { getLastRow, setLastRow } from '@/lib/workflows/storage'
 import { FIELD_SETS_PREFERENCE, selectionOf, sameSelection, resolveSelection, readFieldSets, newFieldSet, upsertFieldSet, placeComponents } from '@/lib/workflows/fieldSets'
@@ -135,6 +136,36 @@ function fetchSlot(fn){
     }
     if (fetching < MAX_PARALLEL_FETCHES){ start() } else { fetchWaiting.push(start) }
   })
+}
+
+// the most new blank records one "add several" makes, each one takes a record id from the backend
+export const MAX_NEW_RECORDS = 50
+
+/**
+* Fill in the profile's default values on the record that is the activeProfile now, and wait
+* until that is really over. addAllDefaults starts the profile store's (async) setters without
+* waiting for them, and each one ends by calling dataChanged: the activeProfile must not be
+* swapped back to another record while one is still on its way.
+* @param {object} profileStore
+* @return {Promise<void>}
+*/
+async function addDefaultsAndWait(profileStore){
+  let pending = []
+  // every action the store runs from here on, the ones addAllDefaults starts and the ones those start
+  let stop = profileStore.$onAction(({ after, onError }) => {
+    pending.push(new Promise((resolve) => { after(resolve); onError(resolve) }))
+  }, true)
+  try {
+    profileStore.addAllDefaults()
+    // an action can start another one when it gets going again, wait until nothing new came in
+    let waited = 0
+    while (waited < pending.length){
+      waited = pending.length
+      await Promise.all(pending)
+    }
+  } finally {
+    stop()
+  }
 }
 
 /**
@@ -654,8 +685,9 @@ export const useWorkflowStore = defineStore('workflow', {
         definition: JSON.parse(JSON.stringify(s.definition)),
         hiddenComponents: JSON.parse(JSON.stringify(s.hiddenComponents)),
         dropped: JSON.parse(JSON.stringify(s.dropped || [])),
-        rows: s.rows.filter((r) => { return r.sourceUrl }).map((r) => {
-          return { id: r.id, eId: r.eId, sourceUrl: r.sourceUrl, scanned: r.scanned, label: r.label, lccn: r.lccn, done: r.done, posted: r.posted, saved: r.saved, skipGraph: !!r.skipGraph }
+        // a new blank record has no source, it is kept once it has its ids (the record itself is saved to the backend)
+        rows: s.rows.filter((r) => { return r.sourceUrl || (r.newRecord && r.eId) }).map((r) => {
+          return { id: r.id, eId: r.eId, sourceUrl: r.sourceUrl, scanned: r.scanned, label: r.label, lccn: r.lccn, done: r.done, posted: r.posted, saved: r.saved, skipGraph: !!r.skipGraph, newRecord: !!r.newRecord, marva001: r.marva001 || null }
         }),
       })
       this.sessions = await workflowStorage.listSessions()
@@ -1249,6 +1281,12 @@ export const useWorkflowStore = defineStore('workflow', {
       let session = this.sessionFor(rowId)
       let row = this.returnRow(rowId)
       if (!row){ return }
+      // a new blank record that was taken off the sheet before it was made has nothing to load
+      if (row.newRecord && !row.eId){
+        row.status = 'error'
+        row.error = 'This new record was never made, add another one from the Actions menu'
+        return
+      }
       row.status = 'loading'
       row.error = null
 
@@ -1266,7 +1304,12 @@ export const useWorkflowStore = defineStore('workflow', {
             }
             if (!savedXml){ console.warn('Workflows: could not fetch the saved record', row.eId, 'going back to the source') }
           }
-          if (!savedXml){
+          if (!savedXml && row.newRecord){
+            // a new blank record has no source to go back to. Saved but not to be had now: say so, making
+            // it over would overwrite the saved one with an empty record at the next save. Never saved
+            // (the test environment, or the save failed): it is made again below with the ids it was given
+            if (row.saved){ throw new Error('Could not get the saved record ' + row.eId + ' from the Marva backend') }
+          } else if (!savedXml){
             sourceXml = await this.fetchRecordXml(row.sourceUrl)
           }
         })
@@ -1293,6 +1336,12 @@ export const useWorkflowStore = defineStore('workflow', {
               console.warn('Workflows: could not load the saved record', row.eId, 'going back to the source', e)
             }
           }
+          let madeNew = false
+          if (!profile && row.newRecord){
+            if (savedXml){ throw new Error('Could not read the saved record ' + row.eId) }
+            profile = this.buildNewRecord(session.definition.profileId, row.marva001, row.eId)
+            madeNew = true
+          }
           if (!profile){
             if (!sourceXml){ sourceXml = await this.fetchRecordXml(row.sourceUrl) }
             profile = await this.buildRecordFromXml(sourceXml, session.definition.profileId, row.eId, row.sourceUrl)
@@ -1302,6 +1351,13 @@ export const useWorkflowStore = defineStore('workflow', {
 
           row.eId = profile.eId
           row.profile = profile
+          if (madeNew){
+            // the profile's default values, the last step of making a blank record. They go in through
+            // the profile store, so with this record as the activeProfile for the moment
+            await this.withRow(row.id, async () => { await addDefaultsAndWait(useProfileStore()) }, 'Making a new record...')
+            row = this.returnRow(rowId)
+            if (!row || !this.sessionAlive(session)){ return }
+          }
           // read it back through the store so we are working with the reactive version of the record
           let summary = recordSummary(row.profile)
           if (summary.title){ row.label = summary.title }
@@ -1457,6 +1513,126 @@ export const useWorkflowStore = defineStore('workflow', {
       useProfile.status = 'unposted'
 
       return await utilsParse.transformRts(useProfile)
+    },
+
+    // ---------------------------------------------------------------- new blank records
+
+    /**
+    * Build a new blank (origbf) record from a profile, the record the load screen's "Original
+    * Bibframe (origbf) Record" templates make (lib/utils_blank_record.js has the whole recipe).
+    * Its default values are not in it yet, loadRow adds them. Every component and value gets a
+    * @guid of its own: several of these can be on one sheet and the profile store finds things by @guid.
+    * @param {string} profileId - the instance rt id of the profile to use
+    * @param {string} marva001 - the record id the backend gave for it
+    * @param {string|null} eId - reuse this eId instead of making a new one
+    * @return {object} - the record
+    */
+    buildNewRecord(profileId, marva001, eId = null){
+      let profile = utilsBlankRecord.build(profileId, marva001, { eId: eId, uniqueGuids: true })
+      if (!profile){
+        throw new Error('The profile ' + profileId + ' is not available')
+      }
+      return profile
+    },
+
+    /**
+    * The Actions menu's "Add origbf new record": put new blank (origbf) records on the open sheet,
+    * made from the sheet's profile the way the load screen makes one. One after the other, each
+    * one: a record id (001) asked from the backend, the record built and given its default values
+    * (loadRow), the 001_REQUESTED and CREATED_RECORD events logged, and the record saved to the
+    * Marva backend straight away, as the editor does with a new record.
+    *
+    * The workflow's graph is not run on them (skipGraph): it could drop a record that has just used up an id.
+    *
+    * @param {number} count - how many, 1 to MAX_NEW_RECORDS
+    * @return {Promise<number>} - how many were made
+    */
+    async addNewRecords(count = 1){
+      let session = this.activeSession
+      if (!session){ return 0 }
+      count = parseInt(count, 10)
+      if (isNaN(count) || count < 1){ count = 1 }
+      if (count > MAX_NEW_RECORDS){ count = MAX_NEW_RECORDS }
+      if (!findBaseProfile(session.definition.profileId)){
+        this.notify('The profile this workflow uses (' + session.definition.profileId + ') is not available', 'error')
+        return 0
+      }
+      let profileStore = useProfileStore()
+      let pages = this.returnLayout(session.workflowId) === 'pages'
+      let made = 0
+      let firstRowId = null
+
+      // the rows go on the sheet right away, so it shows how many are coming
+      let rowIds = []
+      for (let i = 0; i < count; i++){
+        let row = newRow('')
+        row.newRecord = true
+        row.skipGraph = true
+        row.label = 'New record'
+        row.status = 'creating'
+        session.rows.push(row)
+        rowIds.push(row.id)
+      }
+
+      for (let rowId of rowIds){
+        // the sheet was closed, or the record was taken off it while it waited its turn
+        if (!this.sessionAlive(session)){ break }
+        let row = this.returnRow(rowId)
+        if (!row){ continue }
+
+        // 1. the record's id. getMarva001 does not fail, it answers with zeros when the backend can not be reached
+        let marva001 = null
+        try {
+          marva001 = await utilsNetwork.getMarva001()
+        } catch (e) {
+          marva001 = null
+        }
+        row = this.returnRow(rowId)
+        if (!this.sessionAlive(session)){ break }
+        if (!row){ continue }
+        if (!utilsBlankRecord.isRealId(marva001) && !profileStore.isTestEnv()){
+          // without an id of its own the record can not be posted, and several of them would share the same one
+          for (let id of rowIds.slice(rowIds.indexOf(rowId))){ this.removeRow(id) }
+          this.notify('Could not get a record id from the Marva backend, ' + (made == 0 ? 'no new record was made' : 'stopped after ' + made + ' of ' + count + ' new records'), 'error')
+          break
+        }
+        row.marva001 = marva001 || null
+        row.eId = utilsBlankRecord.newEId()
+
+        // 2. build it, the same steps as a record that is loaded
+        await this.loadRow(rowId)
+        row = this.returnRow(rowId)
+        if (!this.sessionAlive(session)){ break }
+        if (!row || row.status !== 'ready'){ continue }
+        made++
+        if (!firstRowId){ firstRowId = rowId }
+
+        // 3. the events the load screen logs for a new record, with this record as the activeProfile (the log reads its ids from it)
+        try {
+          await this.withRow(rowId, async () => {
+            await profileStore.logEvent('001_REQUESTED', { metadata: [marva001] })
+            await profileStore.logEvent('CREATED_RECORD')
+          }, 'Making a new record...')
+        } catch (e) {
+          console.warn('Workflows: could not log the new record', e)
+        }
+
+        // 4. saved first thing, so the record (and the id it took) is on record. Also what lets the sheet load it back
+        await this.saveRow(rowId)
+        if (!this.sessionAlive(session)){ break }
+        this.persistSession()
+      }
+
+      if (!this.sessionAlive(session) || session !== this.activeSession){ return made }
+      if (made > 0){
+        this.notify(made == 1 ? 'Added a new blank record' : 'Added ' + made + ' new blank records', 'success')
+        // the keyboard goes to the (first) new record, like a scan. In the single record layout the page stays where it is
+        if (!pages && !this.editingCell && this.returnRow(firstRowId)){
+          this.selectCell(firstRowId, 0, 0)
+          leaveTheScanBox()
+        }
+      }
+      return made
     },
 
     // ---------------------------------------------------------------- CIP suggestions
@@ -2143,6 +2319,8 @@ export const useWorkflowStore = defineStore('workflow', {
       if (!s){ return }
       if (!s.dropped){ s.dropped = [] }
       let entry = { id: row.id, sourceUrl: row.sourceUrl, scanned: row.scanned, label: row.label, lccn: row.lccn, reason: reason, at: Date.now() }
+      // a new blank record has no source to load again, it comes back from its saved copy
+      if (row.newRecord){ Object.assign(entry, { newRecord: true, eId: row.eId, marva001: row.marva001, saved: row.saved }) }
       // the test node shows what the graph did up to the drop, a sheet's dropped list is stored without it
       if (s.test){ entry.log = row.graphLog }
       s.dropped.push(entry)
@@ -2165,6 +2343,7 @@ export const useWorkflowStore = defineStore('workflow', {
       row.label = entry.label
       row.lccn = entry.lccn
       row.skipGraph = true
+      if (entry.newRecord){ Object.assign(row, { newRecord: true, eId: entry.eId, marva001: entry.marva001, saved: !!entry.saved }) }
       s.rows.push(row)
       await this.loadRow(row.id)
       this.persistSession()
@@ -2264,7 +2443,8 @@ export const useWorkflowStore = defineStore('workflow', {
       if (!s){ return }
       let index = s.rows.findIndex((r) => { return r.id === rowId })
       if (index < 0){ return }
-      if (undoable && s === this.activeSession){
+      // a new blank record still waiting to be made is just dropped, there is no record to put back
+      if (undoable && s === this.activeSession && s.rows[index].status !== 'creating'){
         // the record's own changes stay on the stack under this, they can be undone again once it is back
         undoStack.push({ kind: 'remove', rowId: rowId, row: s.rows[index], index: index, editKey: null, group: null })
         if (undoStack.length > HISTORY_LIMIT){ undoStack.shift() }
@@ -2994,8 +3174,19 @@ export const useWorkflowStore = defineStore('workflow', {
         if (saved || useProfileStore().isTestEnv()){
           row.dirty = false
         }
+        // a new blank record starts without a title or LCCN, its label picks them up as they are typed in
+        let relabeled = false
+        if (row.newRecord && row.profile){
+          let summary = recordSummary(row.profile)
+          let label = summary.title || 'New record'
+          relabeled = (label !== row.label || summary.lccn !== row.lccn)
+          row.label = label
+          row.lccn = summary.lccn
+        }
         if (saved && !row.saved){
           row.saved = true
+          this.persistSession()
+        } else if (relabeled){
           this.persistSession()
         }
       }
@@ -3234,7 +3425,7 @@ function newRow(scanned){
   return {
     id: 'r-' + short.generate(),
     scanned: scanned || '',
-    // searching, choosing, loading, ready, error
+    // searching, choosing, creating (a new blank record waiting to be made), loading, ready, error
     status: 'loading',
     error: null,
     sourceUrl: null,
@@ -3263,5 +3454,9 @@ function newRow(scanned){
     graphLog: [],
     // a record put back after the graph dropped it is not run through the graph again
     skipGraph: false,
+    // a new blank (origbf) record made on the sheet (addNewRecords) rather than loaded from somewhere,
+    // and the record id (001) the backend gave for it
+    newRecord: false,
+    marva001: null,
   }
 }

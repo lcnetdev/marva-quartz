@@ -5642,6 +5642,9 @@ export const useProfileStore = defineStore('profile', {
             // this is a debounce so it doesn't run on every key stroke
             window.clearTimeout(dataChangedTimeout)
             dataChangedTimeout = window.setTimeout(() => {
+                // the record can be gone by the time this runs (the editor was left, or Workflows
+                // put its own record back after borrowing the activeProfile), nothing to do then
+                if (!this.activeProfile || !this.activeProfile.rtOrder) { return }
                 this.setMostCommonNonLatinScript()
                 // also store it in the active profile
                 this.activeProfile.mostCommonNonLatinScript = this.mostCommonNonLatinScript
