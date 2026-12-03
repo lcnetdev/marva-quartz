@@ -386,6 +386,19 @@
           // wrap in try catch
           try {
             this.validationResult = await utilsNetwork.validateNar(this.MARCXml)
+            console.info("xml: ", this.MARCXml)
+            console.info("validationResult: ", this.validationResult)
+            // expand the message if it starts "Invalid field in record"
+            for (let message of this.validationResult.validation){
+              console.info("message: ", message)
+              if (message.message.startsWith('Invalid field in record')){
+                let badTags = this.MARCXml.match(/^150|155|180|181|182|185|260|360|375|455|480|482|485|550|555|580|581|582|585|681|682|688|906|969|979$/g)
+                console.info("badTags: ", badTags)
+                if (badTags.length > 0){
+                  message.message = message.message + badTags.join(" ")
+                }
+              }
+            }
           } catch (error) {
             console.error("Validation error:", error)
             this.validationResult = "ERROR VALIDATING NAR"
@@ -489,6 +502,7 @@
         },
 
         async postNacoStub(){
+          return null
             this.postStatus='posting'
 
             let results = await this.profileStore.postNacoStub(this.MARCXml,this.MARClccn)
@@ -2604,15 +2618,18 @@
                 <span class="validating-text">Validating NAR</span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
               </div>
               <div v-if="validating == false && validationResult">
-
                 <span class="validating-text"  style="padding-right: 0.5em;">Validation Result:</span>
                 <span v-if="validationResult && validationResult.validation && validationResult.validation[0] && validationResult.validation[0].level && validationResult.validation[0].level == 'SUCCESS' ">
                   <span class="validating-text"> <span  class="material-icons-outlined check_box nar-valid">check_box</span>NAR passed check</span>
                 </span>
-                <span v-if="validationResult && validationResult.validation && validationResult.validation[0] && validationResult.validation[0].level && validationResult.validation[0].level == 'ERROR' ">
-                  <span class="validating-text"> <span  class="material-icons-outlined error nar-invalid">error</span> NAR failed check</span>
-                  <div><code><pre>{{ validationResult.validation[0].message }}</pre></code></div>
-                </span>
+                <template v-if="validationResult && validationResult.validation && validationResult.validation[0]">
+                  <span class="validating-text"> <span  class="material-icons-outlined error nar-invalid">warning</span>NAR Check ran into issues</span>
+                  <ul>
+                  <template v-for="message in validationResult.validation">
+                    <li :class="'level-' + message.level"><code>{{ message.message }}</code></li>
+                  </template>
+                  </ul>
+                </template>
                 <span v-if="validationResult && validationResult.status && validationResult.status.status && validationResult.status.status == 'error'">
                   <span class="validating-text"> <span  class="material-icons-outlined sentiment_very_dissatisfied nar-invalid">sentiment_very_dissatisfied</span> SERVER ERROR</span>
                   <div><code><pre>Could not check, server issue: {{ validationResult }}</pre></code></div>
@@ -2696,7 +2713,7 @@
 
 }
 .nar-invalid{
-  color: red;
+  color: rgb(255, 145, 0);
 
   vertical-align: bottom;
 
@@ -2925,6 +2942,31 @@ select{
   }
   .replace-5xx {
     font-size: 1em;
+  }
+
+  .level-WARN,
+  .level-ERROR,
+  .level-INFO {
+    border-radius: 12px;
+    padding-left: 5px;
+    border: 1px solid transparent;
+    margin-bottom: 3px;
+  }
+
+  .level-WARN {
+    background-color: #fff3cd;
+    color: #856404;
+    border-color: #ffeeba;
+  }
+  .level-ERROR {
+    background-color: #f8d7da;
+    color: #721c24;
+    border-color: #f5c6cb;
+  }
+  .level-INFO {
+    background-color: #d1ecf1;
+    color: #0c5460;
+    border-color: #bee5eb;
   }
 
 </style>
