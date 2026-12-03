@@ -94,6 +94,7 @@ import { usePreferenceStore } from '@/stores/preference'
 
 import { readCellValues } from '@/lib/workflows/fields'
 import { knownLabel } from '@/lib/workflows/cip'
+import { positionKey, fieldKey, columnKey } from '@/components/workflows/cellMarks'
 
 import Literal from "@/components/panels/edit/fields/Literal.vue";
 import LookupSimple from "@/components/panels/edit/fields/LookupSimple.vue";
@@ -105,7 +106,13 @@ export default {
   name: "WorkflowCell",
   components: { Literal, LookupSimple, LookupComplex, RdfTypeSelector, LabelDereference },
   // the grid tells us if the mouse up was the end of dragging the sheet around and not a click
-  inject: ['wfGridWasPanning'],
+  // and which cell is selected / edited / copied, by key (cellMarks): a cell must not read the store's
+  // selectedCell, editingCell, copying or selectedColumn itself, every cell of the sheet would be asked
+  // again on each change of them
+  inject: {
+    wfGridWasPanning: 'wfGridWasPanning',
+    wfMarks: { default: null },
+  },
   props: {
     row: Object,
     // the component of the record this cell belongs to, null if the record has nothing on this line
@@ -153,10 +160,10 @@ export default {
     },
 
     isEditing(){
-      let e = this.workflowStore.editingCell
-      if (!e || !this.cell || !this.pt){ return false }
+      if (!this.cell || !this.pt){ return false }
+      if (!this.marked('editing', fieldKey(this.row.id, this.cell.guid, this.column.key))){ return false }
       // the row has to be the profile store's active record for the field components to work
-      return e.rowId === this.row.id && e.guid === this.cell.guid && e.key === this.column.key && this.workflowStore.activeRowId === this.row.id
+      return this.workflowStore.activeRowId === this.row.id
     },
 
     editorComponent(){
@@ -168,7 +175,7 @@ export default {
     },
 
     isSelected(){
-      return this.workflowStore.isSelected(this.row.id, this.line, this.colIndex)
+      return this.marked('selected', positionKey(this.row.id, this.line, this.colIndex))
     },
 
     cellClass(){
@@ -187,7 +194,7 @@ export default {
         'wf-cell-wholeline': this.wholeLine && !this.isEditing,
         'wf-cell-colored': !!this.fieldColor,
         'wf-cell-copying': this.isCopying,
-        'wf-cell-in-column': this.workflowStore.isColumnSelected(this.group.key, this.column.key),
+        'wf-cell-in-column': this.marked('column', columnKey(this.group.key, this.column.key)),
       }
     },
 
@@ -215,8 +222,7 @@ export default {
 
     // this cell was copied (ctrl+c) and is shown with the moving outline until escape
     isCopying(){
-      let c = this.workflowStore.copying
-      return !!c && !!this.cell && !!this.pt && c.rowId === this.row.id && c.guid === this.cell.guid && c.key === this.column.key
+      return !!this.cell && !!this.pt && this.marked('copying', fieldKey(this.row.id, this.cell.guid, this.column.key))
     },
 
     // the template (Type) the component on this line uses, if it has a choice
@@ -289,6 +295,23 @@ export default {
     }
   },
   methods: {
+
+    /**
+    * Is this cell the selected one, the one being edited..., looked up by its key (cellMarks)
+    * @param {string} name - selected | editing | copying | column
+    * @param {string} key - from positionKey, fieldKey or columnKey
+    * @return {boolean}
+    */
+    marked(name, key){
+      if (this.wfMarks){ return !!this.wfMarks[name][key] }
+      // a cell drawn outside of a sheet has the store to ask
+      let ws = this.workflowStore
+      let value = { selected: ws.selectedCell, editing: ws.editingCell, copying: ws.copying, column: ws.selectedColumn }[name]
+      if (!value){ return false }
+      if (name == 'selected'){ return positionKey(value.rowId, value.line, value.col) === key }
+      if (name == 'column'){ return columnKey(value.groupKey, value.columnKey) === key }
+      return fieldKey(value.rowId, value.guid, value.key) === key
+    },
 
     focusEditor(){
       if (!this.$refs.cell){ return null }

@@ -1,5 +1,5 @@
 <template>
-  <tbody :class="['wf-record', {'wf-record-done': row.done, 'wf-record-active': workflowStore.activeRowId === row.id, 'wf-record-flash': row.flash}]" :data-row-id="row.id">
+  <tbody :class="['wf-record', {'wf-record-done': row.done, 'wf-record-active': isActive, 'wf-record-flash': row.flash}]" :data-row-id="row.id">
     <template v-for="(line, lineIdx) in lines" :key="lineIdx">
     <tr :class="{'wf-line-first': lineIdx == 0}">
 
@@ -78,6 +78,12 @@ export default {
   props: {
     index: Number,
     columnCount: Number,
+  },
+  computed: {
+    // on its own so that only the two records it changes for are drawn again when another record is made the active one
+    isActive(){
+      return this.workflowStore.activeRowId === this.row.id
+    },
   },
 }
 </script>
