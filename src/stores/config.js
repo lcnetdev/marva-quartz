@@ -33,8 +33,8 @@ export const useConfigStore = defineStore('config', {
 
       dev:{
 
-        // ldpjs : 'http://localhost:9401/marva/api-staging/',
-        ldpjs : 'http://localhost:9401/marva/api-production/',
+        ldpjs : 'http://localhost:9401/marva/api-staging/',
+        // ldpjs : 'http://localhost:9401/marva/api-production/',
 
         util  : 'http://localhost:9401/marva/util/',
         // util  : 'http://localhost:5200/util',
@@ -89,7 +89,7 @@ export const useConfigStore = defineStore('config', {
         copyCatUpload: 'http://localhost:9401/marva/util/copycat/upload/stag',
 
         id: 'https://preprod-8080.id.loc.gov/',
-        env : 'production', // 'staging', //
+        env : 'staging', // 'production', //
         dev: false,
         devFakePosting: true,
         displayLCOnlyFeatures: true,
