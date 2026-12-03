@@ -6296,6 +6296,13 @@ export const useProfileStore = defineStore('profile', {
 
                                 profile["rt"][rt]["pt"][newPt].userValue = newComponent.userValue
                                 profile["rt"][rt]["pt"][newPt].userModified = true
+
+                                if (profile["rt"][rt]["pt"][newPt].hideSubject){
+                                    delete profile["rt"][rt]["pt"][newPt].hideSubject
+                                }
+
+                                this.updateSubjectTypeSelection(profile["rt"][rt]["pt"][newPt])
+
                                 break
                             }
                         }
@@ -6304,8 +6311,24 @@ export const useProfileStore = defineStore('profile', {
             }
         },
 
-        pasteSelected: async function (sourceRt = null) {
+        updateSubjectTypeSelection: function(component){
+            if (component.id.includes("id_loc_gov_ontologies_bibframe_subject__subjects")){
+                let userValue = component.userValue
+                let isChildSubject = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]['@id'].includes("childrensSubjects")
+                if (isChildSubject){
+                    let id = component['@guid']
+                    let target = id +"-select"
+                    setTimeout(() =>{ // need to wait for the DOM to catch up to the change
+                        let element = document.getElementById(target)
+                        element.value = "lc:RT:bf2:Topic:Childrens:Components"
+                    }, 500)
+                }
+            }
 
+            return null
+        },
+
+        pasteSelected: async function (sourceRt = null) {
             let data
             const clipboardContents = await navigator.clipboard.read();
 
@@ -7621,18 +7644,7 @@ export const useProfileStore = defineStore('profile', {
                                         this.dataChanged()
 
                                         // do a check of the new component to see if we should flip the subject type
-                                        if (component.id.includes("id_loc_gov_ontologies_bibframe_subject__subjects")){
-                                            let userValue = component.userValue
-                                            let isChildSubject = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]['@id'].includes("childrensSubjects")
-                                            if (isChildSubject){
-                                                let id = component['@guid']
-                                                let target = id +"-select"
-                                                setTimeout(() =>{ // need to wait for the DOM to catch up to the change
-                                                    let element = document.getElementById(target)
-                                                    element.value = "lc:RT:bf2:Topic:Childrens:Components"
-                                                }, 500)
-                                            }
-                                        }
+                                        this.updateSubjectTypeSelection(component)
 
                                         return [component.parentId, newId]
                                     }
@@ -7696,6 +7708,7 @@ export const useProfileStore = defineStore('profile', {
             delete found['refTemplateUserValueKeys']
             delete found['valueConstraint']['picklist']
             delete found['deleted']
+            delete found['hideSubject']
 
             let libraryComponent = JSON.parse(JSON.stringify(componentLibrary))
             delete libraryComponent['@guid']
