@@ -501,6 +501,17 @@ export default {
                 click: () => { this.addAllDefaults() },
                 icon: "clear_all"
               },
+
+            ]
+          }
+        )
+      }
+
+      if (this.showDeriveButton()){
+        for (let sub in menu) {
+          if (menu[sub].text == 'Tools') {
+            menu[sub].menu.push(
+              { is: 'separator' },
               {
                 text: 'Derive New Record',
                 click: () => { this.deriveRecord() },
@@ -511,9 +522,9 @@ export default {
                 click: () => { this.profileStore.saveToProd() },
                 icon: "file_copy"
               }
-            ]
+            )
           }
-        )
+        }
       }
 
       if (this.$route.path.startsWith('/edit/') && this.preferenceStore.returnValue('--c-general-ad-hoc')) {
@@ -1224,7 +1235,10 @@ export default {
   // },
 
   methods: {
+    showDeriveButton: function(){
 
+      return false
+    },
     deriveRecord: async function(instOnly=false){
       try {
         let newRecordEid = await this.profileStore.deriveNew(instOnly, false)

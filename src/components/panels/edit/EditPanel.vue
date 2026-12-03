@@ -19,7 +19,7 @@
           <template v-if="profileName.includes(':Instance') && (!layoutActiveFilter || (layoutActiveFilter && Object.keys(layoutActiveFilter['properties']).includes(profileName))) && showResourceBanner(profileName)">
                 <div class="instanceInfoWrapper" :title="instanceOfWork(profileName) ? 'Instance of: ' + instanceOfWork(profileName) : null">
                     <span class="instanceIdentifer">{{ instanceLabel(profileName) }}: {{ activeProfile.rt[profileName].URI.split("/").at(-1) }}</span>
-                    <button class="instanceDeriveButton" @click="deriveInstance(profileName)">Derive Instance</button>
+                    <button class="instanceDeriveButton" @click="deriveInstance(profileName)" v-if="showDeriveButton()">Derive Instance</button>
                     <button class="instanceDeleteButton" v-if="showDeleteInstanceButton(profileName)" @click="showDeleteInstanceModal(profileName)">Delete Instance</button>
                 </div>
           </template>
@@ -97,7 +97,7 @@
                     </select>
                 </label>
                 <span class="instanceIdentifer">{{ instanceLabel(profileName) }}: {{ activeProfile.rt[profileName].URI.split("/").at(-1) }}</span>
-                <button class="instanceDeriveButton" @click="deriveInstance(profileName)">Derive Instance</button>
+                <button class="instanceDeriveButton" @click="deriveInstance(profileName)" v-if="showDeriveButton()">Derive Instance</button>
                 <button class="instanceDeleteButton" v-if="showDeleteInstanceButton(profileName)" @click="showDeleteInstanceModal(profileName)">Delete Instance</button>
             </div>
         </template>
@@ -338,6 +338,10 @@ import ClassTools  from "@/components/panels/edit/modals/helpers/ClassificationT
     },
 
     methods: {
+        showDeriveButton: function(){
+
+          return false
+        },
         deriveInstance: function(instance){
           let electronic = confirm("Derive Electronic Instance?")
           try{
