@@ -8604,7 +8604,7 @@ export const useProfileStore = defineStore('profile', {
                     let data = userValue["http://id.loc.gov/ontologies/bibframe/genreForm"] ? userValue["http://id.loc.gov/ontologies/bibframe/genreForm"][0] : {}
                     let type = data['@type']
 
-                    if (data['@id'].includes('authorities/genreForm')) { return true }
+                    if (data['@id'] && data['@id'].includes('authorities/genreForm')) { return true }
 
                     if (data["http://id.loc.gov/ontologies/bibframe/source"]) {
                         let source = data["http://id.loc.gov/ontologies/bibframe/source"][0]
@@ -8715,11 +8715,18 @@ export const useProfileStore = defineStore('profile', {
 
             let classCount = 0
             let classHidden = 0
-            let genreHidden = 0
             let classLast = null
             let classFirst = false
             let classList = []
             let classProfile = null
+
+            let genreCount = 0
+            let genreHidden = 0
+            let genreLast = null
+            let genreFirst = false
+            let genreList = []
+            let genreProfile = null
+
 
             for (let rt in profile.rt) {
                 for (let pt in profile.rt[rt].pt) {
@@ -8738,9 +8745,7 @@ export const useProfileStore = defineStore('profile', {
                         subjectLast = comp
                         subjectList.push(comp)
                         subjectProfile = rt
-                    }
-
-                    if (pt.includes("id_loc_gov_ontologies_bibframe_classification__classification_numbers")) {
+                    } else if (pt.includes("id_loc_gov_ontologies_bibframe_classification__classification_numbers")) {
                         if (!classFirst) {
                             classFirst = pt
                         }
@@ -8754,12 +8759,26 @@ export const useProfileStore = defineStore('profile', {
                         classLast = comp
                         classList.push(comp)
                         classProfile = rt
+                    } else if (pt.includes("id_loc_gov_ontologies_bibframe_genreForm__genreform")){
+                        if (!genreFirst){
+                            genreFirst = pt
+                        }
+                        let comp = profile.rt[rt].pt[pt]
+                        if (comp.deleted == undefined || (Object.keys(comp).includes('deleted') && comp.deleted != true)){
+                            genreCount++
+                        }
+                        if (comp.hideGenre){
+                            genreHidden++
+                        }
+                        genreLast = comp
+                        genreList.push(comp)
+                        genreProfile = rt
                     }
 
-                    // hidden genre/forms are only counted, no empty component is added for them
-                    if (profile.rt[rt].pt[pt].hideGenre) {
-                        genreHidden++
-                    }
+                    // // hidden genre/forms are only counted, no empty component is added for them
+                    // if (profile.rt[rt].pt[pt].hideGenre) {
+                    //     genreHidden++
+                    // }
                 }
             }
 
@@ -8798,6 +8817,23 @@ export const useProfileStore = defineStore('profile', {
 
                 // remove the last classNum
                 profile.rt[classProfile].ptOrder.splice(posLast + 2, 1)
+            }
+
+            let showingGenre = genreCount - genreHidden
+            if (showingGenre == 0 && genreLast) {
+                // add an empty classNum component
+                // componentGuid, structure
+                this.duplicateComponent(genreLast["@guid"], this.returnStructureByGUID(genreLast["@guid"]))
+
+                // make sure this new component is first
+                let posFirst = profile.rt[genreProfile].ptOrder.indexOf(genreFirst)
+                let posLast = profile.rt[genreProfile].ptOrder.indexOf(genreLast.id)
+                let newPropertyId = profile.rt[genreProfile].ptOrder.at(posLast + 1)
+
+                profile.rt[genreProfile].ptOrder.splice(Number(posFirst), 0, newPropertyId)
+
+                // remove the last classNum
+                profile.rt[genreProfile].ptOrder.splice(posLast + 2, 1)
             }
 
             if (subjectHidden > 0) {
@@ -9808,6 +9844,51 @@ export const useProfileStore = defineStore('profile', {
         return false
 
     },
+        /**
+        * Which of a classification component's templates (LCC, Dewey, NLM, other) it is on, going by
+        * the record and not by the template <select> of the editor. For adding default values while
+        * a record is loading: the editor is not drawn yet, so there is no <select> to ask.
+        *
+        * @param {object} pt - the classification component
+        * @return {string|null} - the template id. A component with nothing in it starts as an LC class
+        *   number. null when it has a type that none of its templates is for: there are no defaults for it
+        */
+        returnClassificationTemplateId: function (pt) {
+            let refs = (pt && pt.valueConstraint && Array.isArray(pt.valueConstraint.valueTemplateRefs)) ? pt.valueConstraint.valueTemplateRefs : []
+            let values = (pt && pt.userValue) ? pt.userValue[pt.propertyURI] : null
+            let type = (Array.isArray(values) && values[0] && values[0]['@type']) ? values[0]['@type'] : null
+            if (!type) {
+                type = 'http://id.loc.gov/ontologies/bibframe/ClassificationLcc'
+            }
+            for (let ref of refs) {
+                if (this.rtLookup[ref] && this.rtLookup[ref].resourceURI === type) {
+                    return ref
+                }
+            }
+            return null
+        },
+
+        /**
+        * Add the default values of one field of a classification template to a classification
+        * component, when that is the template the component is on (returnClassificationTemplateId).
+        * A Dewey number gets the Dewey defaults and stays a Dewey number, it is not made an LC one.
+        *
+        * @param {object} pt - the classification component
+        * @param {string} templateId - the template the field is from, one of the component's valueTemplateRefs
+        * @param {object} template - the field (a propertyTemplate of that template) that has default values
+        * @return {boolean} - were they added
+        */
+        insertClassificationDefaults: function (pt, templateId, template) {
+            if (templateId !== this.returnClassificationTemplateId(pt)) { return false }
+            this.insertDefaultValuesComponent(pt['@guid'], template)
+            // an empty component has no type yet, give it the one of its template
+            let values = pt.userValue[pt.propertyURI]
+            if (Array.isArray(values) && values[0] && !values[0]['@type']) {
+                values[0]['@type'] = this.rtLookup[templateId].resourceURI
+            }
+            return true
+        },
+
         addAllDefaults: function () {
             for (let rt in this.activeProfile.rt) {
                 for (let pt in this.activeProfile.rt[rt].pt) {
@@ -9852,11 +9933,7 @@ export const useProfileStore = defineStore('profile', {
                                         } else if (rt.includes(":Ibc:Work")) { // IBC only has 1 option
                                             this.insertDefaultValuesComponent(structure['@guid'], template)
                                         } else { // happening from pref, DOM isn't loaded yet
-                                            target = "lc:RT:bf2:LCC"
-                                            if (target == vRt) {
-                                                this.insertDefaultValuesComponent(structure['@guid'], template)
-                                                structure.userValue['http://id.loc.gov/ontologies/bibframe/classification'][0]['@type'] = "http://id.loc.gov/ontologies/bibframe/ClassificationLcc"
-                                            }
+                                            this.insertClassificationDefaults(structure, vRt, template)
                                         }
 
                                     } else if (structure.propertyURI == 'http://id.loc.gov/ontologies/bibframe/subject') {

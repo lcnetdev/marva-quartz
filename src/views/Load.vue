@@ -1039,6 +1039,8 @@ export default {
         let profileDataMerge = await utilsParse.transformRts(useProfile)
         this.activeProfile = profileDataMerge
 
+        // addAllDefaults goes over the whole record, once is enough
+        let allDefaultsAdded = false
         for (let rt in this.activeProfile.rt) {
           let pt = this.activeProfile.rt[rt].pt
           for (let t of Object.keys(pt)){
@@ -1048,19 +1050,18 @@ export default {
 
             if (withDefaults){ // 2023416867
               if (withDefaults == 'all') {
-                this.profileStore.addAllDefaults()
+                if (!allDefaultsAdded) {
+                  allDefaultsAdded = true
+                  this.profileStore.addAllDefaults()
+                }
               } else if (withDefaults == 'class'){
                 for (let vRt of structure.valueConstraint.valueTemplateRefs) {
                   for (let template of this.profileStore.rtLookup[vRt].propertyTemplates) {
                       if (template.valueConstraint.defaults && template.valueConstraint.defaults.length > 0) {
-                      // for classifiction, we want to make sure we're only working on the currently selected template
+                      // for classifiction, we want to make sure we're only working on the template the
+                      // number is in (a Dewey number gets the Dewey defaults, not the LCC ones)
                       if (structure.propertyURI == 'http://id.loc.gov/ontologies/bibframe/classification') {
-                        let target = "lc:RT:bf2:LCC"
-                        if (target == vRt) {
-                          this.profileStore.insertDefaultValuesComponent(structure['@guid'], template)
-                          // give type too
-                          structure.userValue['http://id.loc.gov/ontologies/bibframe/classification'][0]['@type'] = "http://id.loc.gov/ontologies/bibframe/ClassificationLcc"
-                        }
+                        this.profileStore.insertClassificationDefaults(structure, vRt, template)
                       }
                     }
                   }
