@@ -2622,7 +2622,7 @@
                 <span v-if="validationResult && validationResult.validation && validationResult.validation[0] && validationResult.validation[0].level && validationResult.validation[0].level == 'SUCCESS' ">
                   <span class="validating-text"> <span  class="material-icons-outlined check_box nar-valid">check_box</span>NAR passed check</span>
                 </span>
-                <template v-if="validationResult && validationResult.validation && validationResult.validation[0]">
+                <template v-if="validationResult && validationResult.validation && validationResult.validation[0] && validationResult.validation[0].level  && validationResult.validation[0].level != 'SUCCESS'">
                   <span class="validating-text"> <span  class="material-icons-outlined error nar-invalid">warning</span>NAR Check ran into issues</span>
                   <ul>
                   <template v-for="message in validationResult.validation">
