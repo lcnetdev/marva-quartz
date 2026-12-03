@@ -3165,6 +3165,7 @@ export const useWorkflowStore = defineStore('workflow', {
       console.info("newId: ", newId)
       // what to do with the new ID?
       // workflows can only pull from BFDB?
+      alert(`Derived record: ${newId}. TODO: connect the pieces.` )
 
       return null
     }

@@ -9768,16 +9768,15 @@ export const useProfileStore = defineStore('profile', {
         // return false
         if (!instOnly){
             // save to backend
-            console.info("saving: ", recordCopy)
             let xml = await utilsExport.buildXML(recordCopy)
-            console.info("xml: ", xml)
             let saved = false
             if (!this.isTestEnv()){  //Don't try to save if in test env
                 saved = await utilsNetwork.saveRecord(xml.xlmStringBasic, recordCopy.eId)
                 newId = recordCopy.eId
             }
-            if (!target){ return newId }
-            else { return newIdent }
+            console.info("recordCopy: ", recordCopy)
+            // if there's a target, we're deriving in workflows, what is better to pass on eId (newId) or in-number(newIdent)?
+            return newId
         } else { //insert the updated instance into the record
             newRtId = instOnly +'_'+instanceCount
 
