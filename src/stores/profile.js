@@ -7341,7 +7341,10 @@ export const useProfileStore = defineStore('profile', {
          * @param {string} guid - The GUID of the component
          */
         addToComponentLibrary: async function (guid) {
+            console.info("addToComponentLibrary")
             let structure = JSON.parse(JSON.stringify(this.returnStructureByComponentGuid(guid)))
+
+            console.info("structure: ", structure)
 
             // clean up component property values for storage
             structure['@guid'] = null
@@ -7548,9 +7551,9 @@ export const useProfileStore = defineStore('profile', {
                                         ptObjFound = this.activeProfile.rt[component.parentId].pt[pt]
                                     }
                                 }
-
-
                             }
+
+                            console.info("adding: ", ptObjFound)
 
                             if (ptObjFound != false) {
                                 console.log("Found orignal here:", ptObjFound)
@@ -7621,6 +7624,21 @@ export const useProfileStore = defineStore('profile', {
                                         }
                                         this.activeProfile.rt[component.parentId].ptOrder.splice(insertAt + 1, 0, newId);
                                         this.dataChanged()
+
+                                        // do a check of the new component to see if we should flip the subject type
+                                        if (component.id.includes("id_loc_gov_ontologies_bibframe_subject__subjects")){
+                                            let userValue = component.userValue
+                                            let isChildSubject = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]['@id'].includes("childrensSubjects")
+                                            if (isChildSubject){
+                                                let id = component['@guid']
+                                                let target = id +"-select"
+                                                setTimeout(() =>{ // need to wait for the DOM to catch up to the change
+                                                    let element = document.getElementById(target)
+                                                    element.value = "lc:RT:bf2:Topic:Childrens:Components"
+                                                }, 500)
+                                            }
+                                        }
+
                                         return [component.parentId, newId]
                                     }
 
@@ -7682,6 +7700,7 @@ export const useProfileStore = defineStore('profile', {
             delete found['refTemplateUserValue']
             delete found['refTemplateUserValueKeys']
             delete found['valueConstraint']['picklist']
+            delete found['deleted']
 
             let libraryComponent = JSON.parse(JSON.stringify(componentLibrary))
             delete libraryComponent['@guid']
@@ -7780,6 +7799,11 @@ export const useProfileStore = defineStore('profile', {
 
             let orderedFoundHashCode = hashCode(JSON.stringify(orderedFound))
             let orderedLibraryHashCode = hashCode(JSON.stringify(orderedLibrary))
+
+            // console.info("orderedFoundHashCode: ", orderedFoundHashCode)
+            // console.info("orderedLibraryHashCode: ", orderedLibraryHashCode)
+            // console.info("orderedFound: ", orderedFound)
+            // console.info("orderedLibrary: ", orderedLibrary)
 
 
             // if the existing hashMatches the stripped down library hash
