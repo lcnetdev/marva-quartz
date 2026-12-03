@@ -29,6 +29,7 @@ import { mapStores } from 'pinia'
 import { useWorkflowStore } from '@/stores/workflow'
 
 import sheetKeyboard from "@/components/workflows/sheetKeyboard";
+import cellMarks from "@/components/workflows/cellMarks";
 import WorkflowPage from "@/components/workflows/WorkflowPage.vue";
 
 const MIN_SCALE = 0.5
@@ -37,7 +38,8 @@ const MAX_SCALE = 2
 export default {
   name: "WorkflowPages",
   // enter / typing / delete / escape on the selected cell, the moving around is navigationKey below
-  mixins: [sheetKeyboard],
+  // cellMarks tells each cell if it is the selected one
+  mixins: [sheetKeyboard, cellMarks],
   components: { WorkflowPage },
   emits: ['scale'],
   provide(){

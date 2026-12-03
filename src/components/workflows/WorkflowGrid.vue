@@ -115,6 +115,7 @@ import { useWorkflowStore } from '@/stores/workflow'
 import { usePreferenceStore } from '@/stores/preference'
 
 import sheetKeyboard from "@/components/workflows/sheetKeyboard";
+import cellMarks from "@/components/workflows/cellMarks";
 import WorkflowRecord from "@/components/workflows/WorkflowRecord.vue";
 import WorkflowScrollbar from "@/components/workflows/WorkflowScrollbar.vue";
 import { countRecordLines, columnHint } from '@/lib/workflows/fields'
@@ -139,8 +140,9 @@ const HEAD_SPARE = 8
 
 export default {
   name: "WorkflowGrid",
-  // enter / typing / delete / escape on the selected cell, the moving around is navigationKey below
-  mixins: [sheetKeyboard],
+  // enter / typing / delete / escape on the selected cell, the moving around is navigationKey below.
+  // cellMarks tells each cell if it is the selected one
+  mixins: [sheetKeyboard, cellMarks],
   components: { WorkflowRecord, WorkflowScrollbar },
   emits: ['scale'],
   provide(){
@@ -295,15 +297,27 @@ export default {
     */
     selectableLines(){
       let lines = []
-      let components = this.visibleGroups.map((g) => { return g.component })
+      // the lines as drawn: the record's own, plus any WorldCat ghost lines under them (and a preference can
+      // hide lines). The note row and the rows the shelflisting tools open in are not lines. This runs on
+      // every key, so the table is gone over once: its records and their rows are its own children
+      let drawn = {}
+      let table = this.$refs.viewport ? this.$refs.viewport.querySelector('.wf-table') : null
+      for (let tbody of (table ? table.tBodies : [])){
+        let count = 0
+        for (let tr of tbody.rows){
+          if (!tr.classList.contains('wf-note-line') && !tr.classList.contains('wf-shelflist-line')){ count++ }
+        }
+        drawn[tbody.dataset.rowId] = count
+      }
+      let components = null
       for (let row of this.rows){
         if (row.status != 'ready' || !row.profile){ continue }
-        // the lines as drawn: the record's own, plus any WorldCat ghost lines under them
-        let count = countRecordLines(row.profile, components)
-        let tbody = this.$refs.viewport ? this.$refs.viewport.querySelector('tbody[data-row-id="' + row.id + '"]') : null
-        // (a preference can hide lines, so what is drawn is the count when the row is drawn; the note row and
-        // the rows the shelflisting tools open in are not lines)
-        if (tbody){ count = tbody.querySelectorAll('tr:not(.wf-note-line):not(.wf-shelflist-line)').length }
+        let count = drawn[row.id]
+        // not drawn yet: the lines the record has
+        if (count === undefined){
+          if (!components){ components = this.visibleGroups.map((g) => { return g.component }) }
+          count = countRecordLines(row.profile, components)
+        }
         for (let line = 0; line < count; line++){
           lines.push({ rowId: row.id, line: line })
         }
