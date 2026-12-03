@@ -67,6 +67,26 @@
           </template>
         </VDropdown>
 
+        <!-- things to do to the sheet as a whole, for now making new blank records -->
+        <VDropdown>
+          <button class="wf-bar-button wf-bar-help wf-bar-actions" title="Actions"><span class="material-icons">bolt</span></button>
+          <template #popper="{ hide }">
+            <div class="wf-actions-menu">
+              <div class="wf-fields-menu-heading">Actions</div>
+              <div class="wf-actions-row">
+                <button class="wf-actions-item" :disabled="addingRecords" @click="hide(); addNewRecords(1)" :title="'Add a new blank ' + profileName + ' record to the sheet, the same record the load screen\'s Original Bibframe (origbf) Record makes'">
+                  <span class="material-icons">note_add</span>Add origbf new record
+                </button>
+                <span class="wf-actions-multiple" title="Add several new blank records at once">
+                  <input type="number" min="2" :max="maxNewRecords" step="1" v-model.number="newRecordCount" aria-label="How many new blank records" @keydown.stop @keydown.enter.prevent="hide(); addNewRecords(newRecordCount)" />
+                  <button class="wf-button" :disabled="addingRecords" @click="hide(); addNewRecords(newRecordCount)">Add multiple</button>
+                </span>
+              </div>
+              <p>A new blank <strong>{{ profileName }}</strong> record, this sheet's profile, with a record id from the backend and the profile's default values. It is saved right away.</p>
+            </div>
+          </template>
+        </VDropdown>
+
         <VDropdown>
           <button class="wf-bar-button" title="Show or hide fields">
             <span class="material-icons">view_column</span>Fields<template v-if="hiddenCount > 0"> ({{ hiddenCount }} hidden)</template>
@@ -301,7 +321,7 @@ function splitIdentifiers(text){
 }
 
 import { mapStores, mapState, mapWritableState } from 'pinia'
-import { useWorkflowStore } from '@/stores/workflow'
+import { useWorkflowStore, MAX_NEW_RECORDS } from '@/stores/workflow'
 import { useProfileStore } from '@/stores/profile'
 import { usePreferenceStore } from '@/stores/preference'
 import { useConfigStore } from '@/stores/config'
@@ -351,6 +371,10 @@ export default {
       dropAfter: false,
       // the "always select this version" box in the which-record dialog
       alwaysPick: false,
+      // the Actions menu: how many new blank records "Add multiple" makes, and that some are being made now
+      newRecordCount: 5,
+      addingRecords: false,
+      maxNewRecords: MAX_NEW_RECORDS,
     }
   },
   computed: {
@@ -376,6 +400,14 @@ export default {
     promptFormats(){
       if (!this.prompt){ return [] }
       return [...new Set(this.prompt.candidates.map((c) => { return c.format }).filter((f) => { return f && f !== 'unknown' }))]
+    },
+
+    // what the sheet's profile is called on the load screen (Monograph...), a new blank record is made from it
+    profileName(){
+      if (!this.session){ return '' }
+      let profileId = this.session.definition.profileId
+      let match = Object.values(this.profileStore.startingPoints || {}).filter((s) => { return s.instance === profileId })[0]
+      return match ? match.name : profileId
     },
 
     // the format this workflow always takes, if the user chose one
@@ -504,6 +536,34 @@ export default {
       let set = this.workflowStore.saveFieldSet(name)
       if (set){ this.workflowStore.notify('Field set "' + set.name + '" saved', 'info') }
       this.focusScan()
+    },
+
+    /**
+    * The Actions menu's "Add origbf new record" and "Add multiple": new blank records at the end
+    * of the sheet (workflowStore.addNewRecords). Each one takes a record id from the backend, so
+    * more than one is asked about first.
+    * @param {number} count
+    */
+    async addNewRecords(count){
+      if (!this.session || this.addingRecords){ return }
+      count = parseInt(count, 10)
+      if (isNaN(count) || count < 1){
+        this.workflowStore.notify('Enter how many new records to add', 'error')
+        return
+      }
+      if (count > this.maxNewRecords){
+        this.workflowStore.notify('At most ' + this.maxNewRecords + ' new records can be added at once', 'error')
+        return
+      }
+      if (count > 1 && !confirm('Add ' + count + ' new blank ' + this.profileName + ' records? Each one takes a new record id from the backend and is saved.')){ return }
+      // a cell that is open is closed first, the record being made borrows the editor for a moment
+      this.workflowStore.stopEditing()
+      this.addingRecords = true
+      try {
+        await this.workflowStore.addNewRecords(count)
+      } finally {
+        this.addingRecords = false
+      }
     },
 
     /**

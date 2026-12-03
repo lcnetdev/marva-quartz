@@ -19,7 +19,8 @@
  *      { id, workflowId, name, created, updated,
  *        definition,            // snapshot of the definition the session was started with
  *        hiddenComponents:[],   // the components the user has toggled off in this session
- *        rows:[{ id, eId, sourceUrl, scanned, label, profileId, done, posted, saved }] }
+ *        rows:[{ id, eId, sourceUrl, scanned, label, profileId, done, posted, saved,
+ *                newRecord, marva001 }] }   // a new blank record made on the sheet: no sourceUrl, the record id (001) it was given
  *    Only the pointer to each record is stored here, not the record.
  *
  * 3. The records being edited are NOT stored here. Each row is a normal Marva record
