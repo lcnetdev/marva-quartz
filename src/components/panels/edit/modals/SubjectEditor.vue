@@ -2128,7 +2128,10 @@ export default {
 
     nafSearch: async function(type){
       this.nafSearchType = type
-      const numResultsNames = usePreferenceStore().returnValue('--b-edit-complex-number-names')
+      let numResultsNames = usePreferenceStore().returnValue('--b-edit-complex-number-names')
+      if (numResultsNames < 10){
+        numResultsNames = 10
+      }
 
       // we just want to update the name search results
       let namesUrl = useConfigStore().lookupConfig['http://preprod.id.loc.gov/authorities/names'].modes[0][type].url.replace('<QUERY>', this.components[0].label).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&keepdiacritics=true'

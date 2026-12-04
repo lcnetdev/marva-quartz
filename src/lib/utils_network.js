@@ -3047,9 +3047,6 @@ const utilsNetwork = {
         url = url.replace("/api-staging/", "/api-production/")
       }
 
-      console.info(">>>", useConfigStore())
-      console.info("url: ", url)
-
       // return false
 
       let saved = false
