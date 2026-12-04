@@ -500,10 +500,31 @@ export default {
                 text: 'Add All Defaults',
                 click: () => { this.addAllDefaults() },
                 icon: "clear_all"
-              }
+              },
+
             ]
           }
         )
+      }
+
+      if (this.showDeriveButton()){
+        for (let sub in menu) {
+          if (menu[sub].text == 'Tools') {
+            menu[sub].menu.push(
+              { is: 'separator' },
+              {
+                text: 'Derive New Record',
+                click: () => { this.deriveRecord() },
+                icon: "file_copy"
+              },
+              {
+                text: 'Save Record to Production',
+                click: () => { this.profileStore.saveToProd() },
+                icon: "file_copy"
+              }
+            )
+          }
+        }
       }
 
       if (this.$route.path.startsWith('/edit/') && this.preferenceStore.returnValue('--c-general-ad-hoc')) {
@@ -1214,7 +1235,23 @@ export default {
   // },
 
   methods: {
+    showDeriveButton: function(){
 
+      return false
+    },
+    deriveRecord: async function(instOnly=false){
+      try {
+        let newRecordEid = await this.profileStore.deriveNew(instOnly, false)
+        // load the new record from Eid
+        if (newRecordEid){
+            let url = "/marva/edit/" + newRecordEid
+            window.open(url, '_blank').focus()
+        }
+      } catch(err){
+        alert('Failed to derive a record')
+        console.error(err)
+      }
+    },
     // animates a nav button's icon (element.animate() keeps running even when Vue redraws the button's classes)
     playClickAnimation: function (button, keyframes) {
       let icon = button && button.querySelector(':scope > .icon')

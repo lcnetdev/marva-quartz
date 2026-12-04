@@ -385,7 +385,9 @@
           this.validating = true
           // wrap in try catch
           try {
+            console.info("xml: ", this.MARCXml)
             this.validationResult = await utilsNetwork.validateNar(this.MARCXml)
+            console.info("validation: ", this.validationResult )
           } catch (error) {
             console.error("Validation error:", error)
             this.validationResult = "ERROR VALIDATING NAR"
