@@ -10,6 +10,7 @@
             <button @click="setNafSearch('conf')" :class="[{ 'active': (nafSearch === 'conf') }]">conf</button>
             <button @click="setNafSearch('geo')" :class="[{ 'active': (nafSearch === 'geo') }]">geo</button>
             <button @click="setNafSearch('all')" :class="[{ 'active': (nafSearch === 'all') }]">all</button>
+            <button @click="setNafSearch('keyword')" :class="[{ 'active': (nafSearch === 'keyword') }]">keyword</button>
         </span>
         <div v-for="(value, ix) in searchResults[searchType]" @click="$emit('selectContext', calculateIndex(ix))"
             @mouseover="setPickPosition(calculateIndex(ix))" :data-id="calculateIndex(ix)" :key="value.uri"
@@ -95,7 +96,8 @@ export default {
                 'corp': 'NAF Corporate Name',
                 'conf': 'NAF Conference Name',
                 'geo': 'NAF Geographic',
-                'all': 'NAF All'
+                'all': 'NAF All',
+                'keyword': 'keyword',
             }
 
 

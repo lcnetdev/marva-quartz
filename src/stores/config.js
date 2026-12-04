@@ -598,6 +598,7 @@ export const useConfigStore = defineStore('config', {
           'NAF Conference Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=ConferenceName&count=25&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
           'NAF Geographic':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=Geographic&count=25&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
           'NAF All':{"url":"https://id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=25&offset=<OFFSET>"},
+          'keyword':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=25&offset=<OFFSET>&searchtype=keyword&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
         }
       ]
     },
@@ -614,6 +615,7 @@ export const useConfigStore = defineStore('config', {
           'NAF Conference Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=ConferenceName&count=30&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
           'NAF Geographic':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=Geographic&count=30&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
           'NAF All':{"url":"https://id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=30&offset=<OFFSET>"},
+          'keyword':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=30&offset=<OFFSET>&searchtype=keyword&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
         }
       ]
     },
