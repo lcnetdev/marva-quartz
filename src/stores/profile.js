@@ -3610,17 +3610,25 @@ export const useProfileStore = defineStore('profile', {
         downloadBFDotOrg: async function (format = 'marc') {
 
             let xml = await utilsExport.buildXML(this.activeProfile)
-            let marc = await utilsNetwork.marcPreview(xml.bf2Marc, false)
 
-            xml = xml.xmlStringFormatted
-            marc = marc[0].results.stdout
-            let use = marc
-            let filename = `${this.activeProfile.eId}.marcxml.xml`
+            let use = xml.xmlStringFormatted
+            let filename = `${this.activeProfile.eId}.rdfxml.xml`
             if (format == 'marc') {
-                use = marc
-            } else {
-                use = xml
-                filename = `${this.activeProfile.eId}.rdfxml.xml`
+                // marcPreview returns one entry per record sent, each a list with one result per
+                // converter version: [ [ {version, results: {stdout, stderr}, marcRecord}, ... ] ]
+                let preview = await utilsNetwork.marcPreview(xml.bf2Marc, false)
+                let versions = (Array.isArray(preview) && Array.isArray(preview[0])) ? preview[0] : []
+                // like marcPreview below, use the newest converter version that produced a record
+                let good = versions
+                    .filter((v) => { return v && v.results && v.results.stdout })
+                    .sort((a, b) => { return String(b.version).localeCompare(String(a.version), undefined, { numeric: true }) })[0]
+                if (!good) {
+                    console.error('downloadBFDotOrg: no MARC returned', preview)
+                    alert('Could not convert this record to MARC, the conversion service did not return a record.')
+                    return false
+                }
+                use = good.results.stdout
+                filename = `${this.activeProfile.eId}.marcxml.xml`
             }
 
             const blob = new Blob([use], { type: "text/xml" });
