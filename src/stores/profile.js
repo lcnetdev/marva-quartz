@@ -6312,17 +6312,26 @@ export const useProfileStore = defineStore('profile', {
         },
 
         updateSubjectTypeSelection: function(component){
+            let flipToCyac = false
             if (component.id.includes("id_loc_gov_ontologies_bibframe_subject__subjects")){
                 let userValue = component.userValue
-                let isChildSubject = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]['@id'].includes("childrensSubjects")
-                if (isChildSubject){
-                    let id = component['@guid']
-                    let target = id +"-select"
-                    setTimeout(() =>{ // need to wait for the DOM to catch up to the change
-                        let element = document.getElementById(target)
-                        element.value = "lc:RT:bf2:Topic:Childrens:Components"
-                    }, 500)
+                if (userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]['@id']){
+                    flipToCyac = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]['@id'].includes("childrensSubjects") // TODO: add backup for source
+                } else { // fallback on source
+                    let hasSource = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]["http://id.loc.gov/ontologies/bibframe/source"]
+                    if (hasSource){
+                        let source = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]["http://id.loc.gov/ontologies/bibframe/source"][0]
+                        flipToCyac = source["@id"].includes("http://id.loc.gov/vocabulary/subjectSchemes/cyac")
+                    }
                 }
+            }
+            if (flipToCyac){
+                let id = component['@guid']
+                let target = id +"-select"
+                setTimeout(() =>{ // need to wait for the DOM to catch up to the change
+                    let element = document.getElementById(target)
+                    element.value = "lc:RT:bf2:Topic:Childrens:Components"
+                }, 500)
             }
 
             return null

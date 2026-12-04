@@ -563,9 +563,6 @@ import ClassTools  from "@/components/panels/edit/modals/helpers/ClassificationT
     watch:{
 
       activeComponent(newVal){
-
-
-
             this.$nextTick(() => {
               window.setTimeout(()=> {
                 document.getElementById(`edit_${newVal.parentId}_${newVal.id}`).scrollIntoView({behavior: "smooth", block:"start"});
@@ -607,10 +604,20 @@ import ClassTools  from "@/components/panels/edit/modals/helpers/ClassificationT
     updated: function(){
       let bibId = this.getBibId()
 
-    // Add the ID to the title when loading from "Your Records"
+      // Add the ID to the title when loading from "Your Records"
       if (!document.title.includes(bibId)){
           this.populateTitle()
       }
+
+      for (let rt in this.activeProfile.rt){
+        for (let pt in this.activeProfile.rt[rt].pt){
+          let component = this.activeProfile.rt[rt].pt[pt]
+          if (component.propertyLabel == 'Subjects'){
+            this.profileStore.updateSubjectTypeSelection(component)
+          }
+        }
+      }
+
     }
 
   }

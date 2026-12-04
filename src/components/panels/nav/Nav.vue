@@ -1345,7 +1345,7 @@ export default {
       this.navResizeFrame = window.requestAnimationFrame(() => this.fitNav(true))
     },
 
-    profileOrStaging(){ // TODO: get this back on the nav bar
+    profileOrStaging(){
       if (this.isStaging()) {
         return  "STAGING: "
       }
