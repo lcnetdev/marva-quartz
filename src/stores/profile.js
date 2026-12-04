@@ -6299,6 +6299,13 @@ export const useProfileStore = defineStore('profile', {
 
                                 profile["rt"][rt]["pt"][newPt].userValue = newComponent.userValue
                                 profile["rt"][rt]["pt"][newPt].userModified = true
+
+                                if (profile["rt"][rt]["pt"][newPt].hideSubject){
+                                    delete profile["rt"][rt]["pt"][newPt].hideSubject
+                                }
+
+                                this.updateSubjectTypeSelection(profile["rt"][rt]["pt"][newPt])
+
                                 break
                             }
                         }
@@ -6307,8 +6314,33 @@ export const useProfileStore = defineStore('profile', {
             }
         },
 
-        pasteSelected: async function (sourceRt = null) {
+        updateSubjectTypeSelection: function(component){
+            let flipToCyac = false
+            if (component.id.includes("id_loc_gov_ontologies_bibframe_subject__subjects")){
+                let userValue = component.userValue
+                if (userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]['@id']){
+                    flipToCyac = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]['@id'].includes("childrensSubjects") // TODO: add backup for source
+                } else { // fallback on source
+                    let hasSource = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]["http://id.loc.gov/ontologies/bibframe/source"]
+                    if (hasSource){
+                        let source = userValue["http://id.loc.gov/ontologies/bibframe/subject"][0]["http://id.loc.gov/ontologies/bibframe/source"][0]
+                        flipToCyac = source["@id"].includes("http://id.loc.gov/vocabulary/subjectSchemes/cyac")
+                    }
+                }
+            }
+            if (flipToCyac){
+                let id = component['@guid']
+                let target = id +"-select"
+                setTimeout(() =>{ // need to wait for the DOM to catch up to the change
+                    let element = document.getElementById(target)
+                    element.value = "lc:RT:bf2:Topic:Childrens:Components"
+                }, 500)
+            }
 
+            return null
+        },
+
+        pasteSelected: async function (sourceRt = null) {
             let data
             const clipboardContents = await navigator.clipboard.read();
 
@@ -7551,8 +7583,6 @@ export const useProfileStore = defineStore('profile', {
                                         ptObjFound = this.activeProfile.rt[component.parentId].pt[pt]
                                     }
                                 }
-
-
                             }
 
                             if (ptObjFound != false) {
@@ -7624,6 +7654,10 @@ export const useProfileStore = defineStore('profile', {
                                         }
                                         this.activeProfile.rt[component.parentId].ptOrder.splice(insertAt + 1, 0, newId);
                                         this.dataChanged()
+
+                                        // do a check of the new component to see if we should flip the subject type
+                                        this.updateSubjectTypeSelection(component)
+
                                         return [component.parentId, newId]
                                     }
 
@@ -7685,6 +7719,8 @@ export const useProfileStore = defineStore('profile', {
             delete found['refTemplateUserValue']
             delete found['refTemplateUserValueKeys']
             delete found['valueConstraint']['picklist']
+            delete found['deleted']
+            delete found['hideSubject']
 
             let libraryComponent = JSON.parse(JSON.stringify(componentLibrary))
             delete libraryComponent['@guid']
@@ -7783,6 +7819,11 @@ export const useProfileStore = defineStore('profile', {
 
             let orderedFoundHashCode = hashCode(JSON.stringify(orderedFound))
             let orderedLibraryHashCode = hashCode(JSON.stringify(orderedLibrary))
+
+            // console.info("orderedFoundHashCode: ", orderedFoundHashCode)
+            // console.info("orderedLibraryHashCode: ", orderedLibraryHashCode)
+            // console.info("orderedFound: ", orderedFound)
+            // console.info("orderedLibrary: ", orderedLibrary)
 
 
             // if the existing hashMatches the stripped down library hash
