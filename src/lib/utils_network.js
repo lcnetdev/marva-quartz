@@ -624,7 +624,6 @@ const utilsNetwork = {
 
             let httpStatus = {}
             let r = await this.fetchSimpleLookup(url, false, searchPayload.signal, httpStatus)
-
             // the backend answered with an error (400/500 etc.) or the request failed outright, note it so the UI can warn the user
             if (httpStatus.ok === false && httpStatus.code != 404){
               searchPayload.errors.push({url: url, status: httpStatus.code || null, error: httpStatus.error || null})
@@ -672,35 +671,16 @@ const utilsNetwork = {
 
                   results.push(hitAdd)
                 }
-
-
-                // Old suggest service below
-
-                // let labels = r[1]
-                // let uris = r[3]
-                // for (let i = 0; i <= labels.length; i++) {
-                //   if (uris[i]!= undefined){
-                //       results.push({
-                //         label: labels[i],
-                //         uri: uris[i],
-                //         extra: ''
-
-                //       })
-                //   }
-                // }
-
-            }else if (r.hits && searchPayload.processor == 'wikidataAPI'){
-
-                for (let hit of r.search){
-                  results.push({
-                    label: hit.label,
-                    uri: hit.concepturi,
-                    literal:false,
-                    extra: ''
-                  })
-                }
+            } else if (r.hits && searchPayload.processor == 'wikidataAPI'){
+              for (let hit of r.search){
+                results.push({
+                  label: hit.label,
+                  uri: hit.concepturi,
+                  literal:false,
+                  extra: ''
+                })
+              }
             }
-
         }
 
         // always add in the literal they searched for at the end

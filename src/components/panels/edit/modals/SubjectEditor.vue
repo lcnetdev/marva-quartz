@@ -1840,6 +1840,13 @@ export default {
         // },100)
       })
 
+      // do the NAF search if there's a type
+
+      if (!that.nafSearchType.includes('Auth')){
+        that.nafSearch(that.nafSearchType)
+      }
+      // console.info("nafSearchType: ", that.nafSearchType)
+
     }, 500),
 
     navStringClick: function (event) {
@@ -2133,8 +2140,13 @@ export default {
         numResultsNames = 10
       }
 
+      let searchString =  this.components[this.activeComponentIndex].label
+
       // we just want to update the name search results
-      let namesUrl = useConfigStore().lookupConfig['http://preprod.id.loc.gov/authorities/names'].modes[0][type].url.replace('<QUERY>', this.components[0].label).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&keepdiacritics=true'
+      let namesUrl = useConfigStore().lookupConfig['http://preprod.id.loc.gov/authorities/names'].modes[0][type].url.replace('<QUERY>', searchString).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&keepdiacritics=true'
+      if (this.activeComponentIndex > 0){
+        namesUrl = namesUrl.replace("memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings", "memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions")
+      }
 
       let searchPayloadNames = {
         processor: 'lcAuthorities',
@@ -2145,7 +2157,7 @@ export default {
       }
 
       let tempResults = await utilsNetwork.searchComplex(searchPayloadNames)
-      this.searchResults.names = tempResults.sort((a,b) => { return (a.suggestLabel > b.suggestLabel) ? -1 : (a.suggestLabel < b.suggestLabel) ? 1 : 0 })
+      this.searchResults.names = tempResults //.sort((a,b) => { return (a.suggestLabel > b.suggestLabel) ? -1 : (a.suggestLabel < b.suggestLabel) ? 1 : 0 })
 
       this.buildPickLookup()
     },
