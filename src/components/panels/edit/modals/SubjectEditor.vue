@@ -107,7 +107,7 @@
                 <div v-if="activeSearch !== false">{{ activeSearch }}</div>
                 <div v-if="searchResults !== null" style="height: 100%">
                   <ComplexSearchResultsDisplay :searchResults="searchResults" :pickLookup="pickLookup" :currentSelection="pickPostion"
-                    :searchMode="searchMode" @loadContext="loadContext" @selectContext="selectContext" @nafSearch="nafSearch"/>
+                    :searchMode="searchMode" @loadContext="loadContext" @selectContext="selectContext" @nafSearch="nafSearch" :nafType="nafSearchType" />
 
                 </div>
               </div>
