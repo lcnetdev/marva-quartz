@@ -63,6 +63,7 @@
                 :searchMode="searchMode"
                 @nafSearch="nafSearch"
                 :currSel="currentSelection"
+                :nafSearchType="nafType"
             />
             <SearchResultOption
                 searchType="subjectsComplex"
@@ -147,6 +148,7 @@ export default {
         pickLookup: Object,
         searchMode: String,
         currentSelection: Number,
+        nafType: String,
     },
 
     watch: {},
@@ -155,6 +157,7 @@ export default {
         return {
             pickPostion: 0,
             pickCurrent: null,
+            nafSearchType: "auth",
         }
     },
 
@@ -171,6 +174,7 @@ export default {
         },
 
         nafSearch: function(type){
+            this.nafSearchType = type
             this.$emit('nafSearch', type)
         },
 
