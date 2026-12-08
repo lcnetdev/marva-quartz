@@ -507,7 +507,6 @@
         },
 
         async postNacoStub(){
-          return null
             this.postStatus='posting'
 
             let results = await this.profileStore.postNacoStub(this.MARCXml,this.MARClccn)
