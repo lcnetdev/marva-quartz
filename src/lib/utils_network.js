@@ -624,7 +624,6 @@ const utilsNetwork = {
 
             let httpStatus = {}
             let r = await this.fetchSimpleLookup(url, false, searchPayload.signal, httpStatus)
-
             // the backend answered with an error (400/500 etc.) or the request failed outright, note it so the UI can warn the user
             if (httpStatus.ok === false && httpStatus.code != 404){
               searchPayload.errors.push({url: url, status: httpStatus.code || null, error: httpStatus.error || null})
@@ -672,35 +671,16 @@ const utilsNetwork = {
 
                   results.push(hitAdd)
                 }
-
-
-                // Old suggest service below
-
-                // let labels = r[1]
-                // let uris = r[3]
-                // for (let i = 0; i <= labels.length; i++) {
-                //   if (uris[i]!= undefined){
-                //       results.push({
-                //         label: labels[i],
-                //         uri: uris[i],
-                //         extra: ''
-
-                //       })
-                //   }
-                // }
-
-            }else if (r.hits && searchPayload.processor == 'wikidataAPI'){
-
-                for (let hit of r.search){
-                  results.push({
-                    label: hit.label,
-                    uri: hit.concepturi,
-                    literal:false,
-                    extra: ''
-                  })
-                }
+            } else if (r.hits && searchPayload.processor == 'wikidataAPI'){
+              for (let hit of r.search){
+                results.push({
+                  label: hit.label,
+                  uri: hit.concepturi,
+                  literal:false,
+                  extra: ''
+                })
+              }
             }
-
         }
 
         // always add in the literal they searched for at the end
@@ -3031,7 +3011,7 @@ const utilsNetwork = {
     * @return {void} -
     */
 
-    saveRecord: async function(xml, eId){
+    saveRecord: async function(xml, eId, forceProd=false){
       const putMethod = {
         method: 'PUT', // Method itself
         headers: {
@@ -3043,6 +3023,11 @@ const utilsNetwork = {
       }
       // console.log(putMethod)
       let url = useConfigStore().returnUrls.ldpjs +'ldp/' + eId
+      if (forceProd){
+        url = url.replace("/api-staging/", "/api-production/")
+      }
+
+      // return false
 
       let saved = false
 
@@ -3074,7 +3059,7 @@ const utilsNetwork = {
         }) // Do something with the error
 
         return saved
-     },
+    },
 
     /**
     * Retrive the UNPOSTED record from the back end
@@ -3463,9 +3448,10 @@ const utilsNetwork = {
   * @async
   * @param {string} xml - The xml string
   * @param {boolean} html - return the response as HTML
+  * @param {boolean} multi - if there are multiple instances
   * @return {string} - the MARC in XML response
   */
-  marcPreview: async function(xml, html=false){
+  marcPreview: async function(xml, html=false, multi=false){
     if (!xml){
       return ""
     }
@@ -3476,19 +3462,36 @@ const utilsNetwork = {
     } else {
       url = url + '/text'
     }
-    const rawResponse = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        ...getAuthHeaders()
-      },
-      body: JSON.stringify({rdfxml:xml})
-    });
-    const content = await rawResponse.json();
+    let content = []
+
+    if (!multi){
+      const rawResponse = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({rdfxml:xml})
+      });
+      content.push(await rawResponse.json())
+      // content = await rawResponse.json()
+    } else {
+      for (let record of xml){
+        const rawResponse = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({rdfxml:record})
+        });
+        let resp = await rawResponse.json()
+        content.push(resp)
+
+      }
+    }
 
     return content
-
   },
 
 

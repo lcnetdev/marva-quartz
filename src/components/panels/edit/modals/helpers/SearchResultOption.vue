@@ -4,12 +4,13 @@
         <span class="subject-results-heading">{{ label }}</span>
         <span id="search-in-holder" v-if="label == 'LCNAF' && !['GEO', 'HUBS', 'ENTITIES'].includes(searchMode)">
             &nbsp;
-            <button @click="setNafSearch('auth')" :class="[{ 'active': (nafSearch === 'auth') }]">auth</button>
+            <button @click="setNafSearch('auth')" :class="[{ 'active': (nafSearch === 'auth' ) }]">auth</button>
             <button @click="setNafSearch('person')" :class="[{ 'active': (nafSearch === 'person') }]">person</button>
             <button @click="setNafSearch('corp')" :class="[{ 'active': (nafSearch === 'corp') }]">corp</button>
             <button @click="setNafSearch('conf')" :class="[{ 'active': (nafSearch === 'conf') }]">conf</button>
             <button @click="setNafSearch('geo')" :class="[{ 'active': (nafSearch === 'geo') }]">geo</button>
             <button @click="setNafSearch('all')" :class="[{ 'active': (nafSearch === 'all') }]">all</button>
+            <button @click="setNafSearch('keyword')" :class="[{ 'active': (nafSearch === 'keyword') }]">keyword</button>
         </span>
         <div v-for="(value, ix) in searchResults[searchType]" @click="$emit('selectContext', calculateIndex(ix))"
             @mouseover="setPickPosition(calculateIndex(ix))" :data-id="calculateIndex(ix)" :key="value.uri"
@@ -67,6 +68,7 @@ export default {
         pickLookup: Object,
         searchMode: String,
         currSel: Number,
+        nafSearchType: String,
     },
 
     watch: {},
@@ -75,6 +77,15 @@ export default {
         return {
             pickPostion: 0,
             nafSearch: 'auth',
+            searchMap: {
+                'auth': 'NAF Auth Names',
+                'person': 'NAF Personal Names',
+                'corp': 'NAF Corporate Name',
+                'conf': 'NAF Conference Name',
+                'geo': 'NAF Geographic',
+                'all': 'NAF All',
+                'keyword': 'keyword',
+            }
         }
     },
 
@@ -89,17 +100,7 @@ export default {
         setNafSearch: function(searchType){
             this.nafSearch = searchType
 
-            let searchMap = {
-                'auth': 'NAF Auth Names',
-                'person': 'NAF Personal Names',
-                'corp': 'NAF Corporate Name',
-                'conf': 'NAF Conference Name',
-                'geo': 'NAF Geographic',
-                'all': 'NAF All'
-            }
-
-
-            this.$emit('nafSearch', searchMap[searchType])
+            this.$emit('nafSearch', this.searchMap[searchType])
         },
 
         checkFromRda: function (data) {
@@ -204,7 +205,19 @@ export default {
 
     created: function () { },
     before: function () { },
-    mounted: function () { },
+    mounted: function () {
+        let map = {
+                'NAF Auth Names': 'auth',
+                'NAF Personal Names': 'person',
+                'NAF Corporate Name': 'corp',
+                'NAF Conference Name': 'conf',
+                'NAF Geographic': 'geo',
+                'NAF All': 'all',
+                'keyword': 'keyword',
+            }
+
+        this.nafSearch = map[this.nafSearchType]
+    },
     updated: function () { }
 }
 </script>

@@ -34,6 +34,7 @@ export const useConfigStore = defineStore('config', {
       dev:{
 
         ldpjs : 'http://localhost:9401/marva/api-staging/',
+        // ldpjs : 'http://localhost:9401/marva/api-production/',
 
         util  : 'http://localhost:9401/marva/util/',
         // util  : 'http://localhost:5200/util',
@@ -88,7 +89,7 @@ export const useConfigStore = defineStore('config', {
         copyCatUpload: 'http://localhost:9401/marva/util/copycat/upload/stag',
 
         id: 'https://preprod-8080.id.loc.gov/',
-        env : 'staging',
+        env : 'staging', // 'production', //
         dev: false,
         devFakePosting: true,
         displayLCOnlyFeatures: true,
@@ -591,12 +592,13 @@ export const useConfigStore = defineStore('config', {
       "processor" : 'lcAuthorities',
       "modes":[
         {
-          'NAF Auth Names':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=25&offset=<OFFSET>&searchtype=<TYPE>"},
-          'NAF Personal Names':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=PersonalName&count=25&offset=<OFFSET>&searchtype=<TYPE>"},
-          'NAF Corporate Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=CorporateName&count=25&offset=<OFFSET>&searchtype=<TYPE>"},
-          'NAF Conference Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=ConferenceName&count=25&offset=<OFFSET>&searchtype=<TYPE>"},
-          'NAF Geographic':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=25&offset=<OFFSET>&searchtype=<TYPE>"},
+          'NAF Auth Names':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=25&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
+          'NAF Personal Names':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=PersonalName&count=25&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
+          'NAF Corporate Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=CorporateName&count=25&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
+          'NAF Conference Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=ConferenceName&count=25&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
+          'NAF Geographic':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=Geographic&count=25&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
           'NAF All':{"url":"https://id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=25&offset=<OFFSET>"},
+          'keyword':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=25&offset=<OFFSET>&searchtype=keyword&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
         }
       ]
     },
@@ -607,12 +609,13 @@ export const useConfigStore = defineStore('config', {
       "processor" : 'lcAuthorities',
       "modes":[
         {
-          'NAF Auth Names':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=30&offset=<OFFSET>&searchtype=<TYPE>"},
-          'NAF Personal Names':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=PersonalName&count=30&offset=<OFFSET>&searchtype=<TYPE>"},
-          'NAF Corporate Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=CorporateName&count=30&offset=<OFFSET>&searchtype=<TYPE>"},
-          'NAF Conference Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=ConferenceName&count=30&offset=<OFFSET>&searchtype=<TYPE>"},
-          'NAF Geographic':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=30&offset=<OFFSET>&searchtype=<TYPE>"},
+          'NAF Auth Names':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=30&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
+          'NAF Personal Names':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=PersonalName&count=30&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
+          'NAF Corporate Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=CorporateName&count=30&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
+          'NAF Conference Name':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=ConferenceName&count=30&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
+          'NAF Geographic':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&rdftype=Geographic&count=30&offset=<OFFSET>&searchtype=<TYPE>&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
           'NAF All':{"url":"https://id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=30&offset=<OFFSET>"},
+          'keyword':{"url":"http://preprod.id.loc.gov/authorities/names/suggest2/?q=<QUERY>&count=30&offset=<OFFSET>&searchtype=keyword&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings"},
         }
       ]
     },

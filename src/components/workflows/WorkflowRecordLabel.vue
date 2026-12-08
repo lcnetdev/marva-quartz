@@ -5,7 +5,8 @@
       <span class="wf-record-number">{{ index + 1 }}</span>
       <!-- the title and the id copy themselves with a click -->
       <span :class="['wf-record-title', 'wf-copyable', {'wf-copied': copied == 'title'}]" title="Click to copy the title" @click.stop="copy('title', row.label || row.scanned)" data-copied="Title copied">{{ row.label || row.scanned }}</span>
-      <span :class="['wf-record-id', 'wf-copyable', {'wf-copied': copied == 'id'}]" :title="'Click to copy ' + (row.lccn ? 'the LCCN' : 'this')" @click.stop="copy('id', row.lccn || row.scanned)" data-copied="Copied">{{ row.lccn || row.scanned }}</span>
+      <!-- a new blank record has no LCCN yet and was not scanned, it shows the record id (001) the backend gave it -->
+      <span :class="['wf-record-id', 'wf-copyable', {'wf-copied': copied == 'id'}]" :title="'Click to copy ' + (row.lccn ? 'the LCCN' : (!row.scanned && row.marva001) ? 'the record id (001) of this new record' : 'this')" @click.stop="copy('id', row.lccn || row.scanned || row.marva001)" data-copied="Copied">{{ row.lccn || row.scanned || row.marva001 }}</span>
       <span v-if="row.posted" class="material-icons wf-record-state wf-state-posted" title="Posted">mark_email_read</span>
       <span v-else-if="row.postFailed" class="material-icons wf-record-state wf-state-error" title="The last post failed">error</span>
       <span v-if="row.saving" class="material-icons wf-record-state" title="Saving...">sync</span>

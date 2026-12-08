@@ -385,6 +385,7 @@
           this.validating = true
           // wrap in try catch
           try {
+            console.info("xml: ", this.MARCXml)
             this.validationResult = await utilsNetwork.validateNar(this.MARCXml)
             // expand the message if it starts "Invalid field in record"
             if (this.validationResult.validation){
