@@ -389,15 +389,23 @@
             console.info("xml: ", this.MARCXml)
             console.info("validationResult: ", this.validationResult)
             // expand the message if it starts "Invalid field in record"
-            for (let message of this.validationResult.validation){
-              console.info("message: ", message)
-              if (message.message.startsWith('Invalid field in record')){
-                let badTags = this.MARCXml.match(/^150|155|180|181|182|185|260|360|375|455|480|482|485|550|555|580|581|582|585|681|682|688|906|969|979$/g)
-                console.info("badTags: ", badTags)
-                if (badTags.length > 0){
-                  message.message = message.message + badTags.join(" ")
+            if (this.validationResult.validation){
+              for (let message of this.validationResult.validation){
+                console.info("message: ", message)
+                if (message.message.startsWith('Invalid field in record')){
+                  let badTags = this.MARCXml.match(/^150|155|180|181|182|185|260|360|375|455|480|482|485|550|555|580|581|582|585|681|682|688|906|969|979$/g)
+                  console.info("badTags: ", badTags)
+                  if (badTags.length > 0){
+                    message.message = message.message + badTags.join(" ")
+                  }
                 }
               }
+            }
+            if (this.validationResult.validated && this.validationResult.validated.status == 'error'){
+              this.validationResult.validation = [{
+                level: "ERROR",
+                message: "Error performing validation."
+              }]
             }
           } catch (error) {
             console.error("Validation error:", error)
