@@ -385,15 +385,15 @@
           this.validating = true
           // wrap in try catch
           try {
-            console.info("xml: ", this.MARCXml)
             this.validationResult = await utilsNetwork.validateNar(this.MARCXml)
             // expand the message if it starts "Invalid field in record"
             if (this.validationResult.validation){
               for (let message of this.validationResult.validation){
                 if (message.message.startsWith('Invalid field(s) in record')){
-                  let badTags = this.MARCXml.match(/^150|155|180|181|182|185|260|360|375|455|480|482|485|550|555|580|581|582|585|681|682|688|906|969|979$/g)
-                  if (badTags.length > 0){
+                  let badTags = this.MARCXml.match(/tag=\"(150|155|180|181|182|185|260|360|375|455|480|482|485|550|555|580|581|582|585|681|682|688|906|969|979)\"/g)
+                  if (badTags && badTags.length > 0){
                     message.message = message.message + badTags.join(" ")
+                    message.message = message.message.replaceAll("tag=", "")
                   }
                 }
               }
