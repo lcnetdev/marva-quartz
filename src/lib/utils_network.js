@@ -1673,7 +1673,6 @@ const utilsNetwork = {
         }
       })
 
-
       // mark which ones are subdivisions
       for (const [i, r] of headings.entries()) {
         if (i > 0){
@@ -1739,6 +1738,7 @@ const utilsNetwork = {
 
         let subjectUrlHierarchicalGeographic = useConfigStore().lookupConfig['HierarchicalGeographic'].modes[0]['All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count=5').replace("<OFFSET>", "1")
         let subjectUrlHierarchicalGeographicLCSH = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count=5').replace("<OFFSET>", "1")+ '&rdftype=HierarchicalGeographic'
+        let subjectUrlGeographicSubdivision = useConfigStore().lookupConfig['HierarchicalGeographic'].modes[0]['All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count=5').replace("<OFFSET>", "1").replace("rdftype=HierarchicalGeographic", "rdftype=Geographic")
 
         let subjectUrlGeographicLCSH = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count=5').replace("<OFFSET>", "1")+'&rdftype=Geographic&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions'
         let subjectUrlGeographicLCNAF = useConfigStore().lookupConfig['http://preprod.id.loc.gov/authorities/names'].modes[0]['NAF Geographic'].url.replace('<QUERY>',searchVal).replace('&count=25','&count=5').replace("<OFFSET>", "1");
@@ -1809,6 +1809,13 @@ const utilsNetwork = {
           signal: this.controllers.controllerGenre.signal
         }
 
+        let searchPayloadGeographicSubdivision = {
+          processor: 'lcAuthorities',
+          url: [subjectUrlGeographicSubdivision],
+          searchValue: searchVal,
+          signal: this.controllers.exactName.signal
+        }
+
         let searchPayloadHierarchicalGeographic = {
           processor: 'lcAuthorities',
           url: [subjectUrlHierarchicalGeographic],
@@ -1868,8 +1875,11 @@ const utilsNetwork = {
 
         let resultsSubjectsSimple=[]
         let resultsSubjectsComplex=[]
+
+        let resultsGeographicSubdivisions=[]
         let resultsHierarchicalGeographic=[]
         let resultsHierarchicalGeographicLCSH=[]
+
         // let resultsWorksAnchored=[]
         let resultsHubsAnchored=[]
         let resultsPayloadSubjectsSimpleSubdivision=[]
@@ -1930,6 +1940,7 @@ const utilsNetwork = {
           // console.log("resultsSubjectsSimple",resultsSubjectsSimple)
           // console.log("resultsSubjectsComplex",resultsSubjectsComplex)
           // console.log("resultsHierarchicalGeographic",resultsHierarchicalGeographic)
+          // console.log("resultsHierarchicalGeographicLCSH",resultsHierarchicalGeographicLCSH)
           // console.log("resultsHubsAnchored",resultsHubsAnchored)
           // console.log("resultsExactName",resultsExactName)
           // console.log("resultsExactSubject",resultsExactSubject)
@@ -2102,17 +2113,33 @@ const utilsNetwork = {
           if (heading.type === 'z'){ // geographic
 
             // we need to search both direct and indirect headings
-            [resultsHierarchicalGeographic,resultsHierarchicalGeographicLCSH, resultsGeographicLCNAF, resultsGeographicLCSH] = await Promise.all([
+            [resultsGeographicSubdivisions, resultsHierarchicalGeographic,resultsHierarchicalGeographicLCSH, resultsGeographicLCNAF, resultsGeographicLCSH] = await Promise.all([
+                this.searchComplex(searchPayloadGeographicSubdivision),
                 this.searchComplex(searchPayloadHierarchicalGeographic),
                 this.searchComplex(searchPayloadHierarchicalGeographicLCSH),
                 this.searchComplex(searchPayloadGeographicLCNAF),
                 this.searchComplex(searchPayloadGeographicLCSH)
             ]);
 
+            resultsGeographicSubdivisions = resultsGeographicSubdivisions.filter((r)=>{ return (!r.literal) })
             resultsHierarchicalGeographic = resultsHierarchicalGeographic.filter((r)=>{ return (!r.literal) })
             resultsHierarchicalGeographicLCSH = resultsHierarchicalGeographicLCSH.filter((r)=>{ return (!r.literal) })
             resultsGeographicLCNAF = resultsGeographicLCNAF.filter((r)=>{ return (!r.literal) })
             resultsGeographicLCSH = resultsGeographicLCSH.filter((r)=>{ return (!r.literal) })
+
+            if (resultsGeographicSubdivisions.length > 0){
+              for (let r of resultsGeographicSubdivisions){
+                // lower case, remove end space, make double whitespace into one and remove any punctuation
+                if (heading.label.toLowerCase().trim().replace(/\s+/g,' ').replace(/[\p{P}$+<=>^`|~]/gu, '') == r.label.toLowerCase().trim().replace(/[\p{P}$+<=>^`|~]/gu, '')){
+                  r.heading = heading
+                  result.hit.push(r)
+
+                  foundHeading = true
+                  break
+                }
+              }
+              if (foundHeading){ continue }
+            }
 
             if (resultsHierarchicalGeographic.length>0){
               for (let r of resultsHierarchicalGeographic){
