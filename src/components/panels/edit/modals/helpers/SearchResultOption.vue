@@ -122,10 +122,18 @@ export default {
         },
         checkIsUsable: function(data) {
             let notes = data.extra.notes || []
+            let sources = data.extra.sources || []
             let needsUpdate = notes.filter((i) => i.includes("CANNOT BE USED") ? true : false).length > 0
             if (!needsUpdate){
                 needsUpdate = notes.filter((i) => i.includes("not valid for use as a subject") ? true : false).length > 0
             }
+            if (!needsUpdate){
+                needsUpdate = sources.filter((i) => i.includes("not valid for use as a subject") ? true : false).length > 0
+            }
+
+
+            console.info("needsUpdate: ", needsUpdate)
+
             return !needsUpdate
         },
         calculateIndex: function (i) {

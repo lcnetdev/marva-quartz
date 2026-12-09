@@ -364,9 +364,13 @@ export default {
         },
         getUsabilityNote: function(data){
             let notes = data.notes || []
+            let sources = data.sources || []
             let needsNote = notes.filter((i) => i.includes("CANNOT BE USED") ? true : false)
             if (needsNote.length < 1){
                 needsNote = notes.filter((i) => i.includes("not valid for use as a subject") ? true : false)
+            }
+            if (needsNote.length == 0){
+                needsNote = sources.filter((i) => i.includes("not valid for use as a subject") ? true : false)
             }
             let invalidSubdivision = data.invalidGeoSub
             if (invalidSubdivision){
@@ -376,10 +380,16 @@ export default {
         },
         checkIsUsable: function(data){
             let notes = data.notes || []
+            let sources = data.sources || []
             let needsUpdate = notes.filter((i) => i.includes("CANNOT BE USED") ? true : false).length > 0
             if (!needsUpdate){
                 needsUpdate = notes.filter((i) => i.includes("not valid for use as a subject") ? true : false).length > 0
             }
+
+            if (!needsUpdate){
+                needsUpdate = sources.filter((i) => i.includes("not valid for use as a subject") ? true : false).length > 0
+            }
+
             let invalidSubdivision = data.invalidGeoSub
             if (invalidSubdivision){
                 needsUpdate = true
