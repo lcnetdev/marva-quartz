@@ -163,7 +163,7 @@
 
       ...mapState(useConfigStore, ['lookupConfig']),
 
-      ...mapState(useProfileStore, ['returnComponentByPropertyLabel', 'duplicateComponentGetId', 'isEmptyComponent', 'returnLccInfo', 'returnStructureByComponentGuid', 'isLatin', 'postNacoStub', 'addClassNumber']),
+      ...mapState(useProfileStore, ['returnComponentByPropertyLabel', 'duplicateComponentGetId', 'isEmptyComponent', 'returnLccInfo', 'returnStructureByComponentGuid', 'isLatin', 'postNacoStub', 'addClassNumber', 'nacoStubReturnMainTitle', 'nacoStubReturnDate']),
 
       ...mapState(usePreferenceStore, ['diacriticUseValues', 'diacriticUse','diacriticPacks', 'lastComplexLookupString']),
 
@@ -367,8 +367,15 @@
               if (subA.endsWith(',')){
                 subA = subA.slice(0, -1)
               }
+
+              // there are cases where there are multiple names that share a $a and that needs to be checked
+              let checkParts = parts.filter(p => !p.includes('$7')).slice(1).map((p) => p.slice(2))
+              let checkString = checkParts.join(' ').replace(/\p{P}/gu, "")
+              let stripedVal = val.replace(/\p{P}/gu, "")
+
               // if (k.includes(val)){
-              if (val.includes(subA)){
+              // if (val.includes(subA)){
+              if (stripedVal == checkString){
                 let hasBcp = k.includes('bcp47')
                 if (hasBcp){
                   bcp = parts.filter(i => i.includes('bcp'))[0].split('(bcp47)')[1]
@@ -942,6 +949,14 @@
         }
       },
 
+      addTitleTo670: function(idx){
+        // get title information
+        let mainTitle = this.nacoStubReturnMainTitle()
+        let mainTitleDate = this.nacoStubReturnDate()
+
+        let title = ` ${mainTitle}, ${mainTitleDate}`
+        this.source670s[idx]['note'] += title
+      },
       add670: function(){
         this.source670s.push({'note': '$a'})
       },
@@ -2200,6 +2215,7 @@
                     <!-- 667 Note: <textarea type=text v v-model='note667' class="eval-note" /> -->
                     <template v-for="(code, idx) of source670s">
                       670 Note: <textarea type=text v-model='code.note' class="eval-note" />
+                      <button @click="addTitleTo670(idx)" class="material-icons bcp-icon">title</button>
                       <button @click="removeAdded670(idx)" class="material-icons bcp-icon">delete</button><br>
                     </template>
                     <!-- <template v-for="idx in source670s">
