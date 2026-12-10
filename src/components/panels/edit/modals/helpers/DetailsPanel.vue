@@ -375,6 +375,9 @@ export default {
                 needsNote = sources.filter((i) => i.includes("not valid for use as a subject") ? true : false)
             }
             if (needsNote.length == 0){
+                needsNote = notes.filter((i) => i.toLowerCase().includes("subject usage") ? true : false)
+            }
+            if (needsNote.length == 0){
                 needsNote = sources.filter((i) => i.toLowerCase().includes("subject usage") ? true : false)
             }
 
@@ -382,6 +385,7 @@ export default {
             if (invalidSubdivision){
                 needsNote = ['The previous element in the heading is NOT "May Subd Geog," you cannot continue with this heading.']
             }
+
             return needsNote[0]
         },
         checkIsUsable: function(data){
@@ -407,8 +411,8 @@ export default {
             let notes = data.notes || []
             let sources = data.sources || []
 
-            let hasUsageNote = notes.filter((i) => i.toLowerCase().includes("subject suage") ? true : false).length > 0
-            let hasUsageSource = sources.filter((i) => i.toLowerCase().includes("subject suage") ? true : false).length > 0
+            let hasUsageNote = notes.filter((i) => i.toLowerCase().includes("subject usage") ? true : false).length > 0
+            let hasUsageSource = sources.filter((i) => i.toLowerCase().includes("subject usage") ? true : false).length > 0
 
             return hasUsageNote || hasUsageSource
         },
@@ -538,6 +542,10 @@ ul:has(.modal-context-data-li) {
 
 .not-usable {
     color: red;
+}
+
+.usage-note{
+    color: #ff8300;
 }
 
 .edit-hub {
