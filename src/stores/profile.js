@@ -3719,7 +3719,9 @@ export const useProfileStore = defineStore('profile', {
         * Log an event to the backend, extracting user/record info from current state
         * @param {string} eventType - e.g. "LOAD_FROM_LCCN", "LOAD_FROM_COPYCAT", "CREATED_RECORD"
         * @param {object} opts - optional overrides: eId, lccn, instanceId, metadata. An event about a record that is
-        *   not the open one gives that record's eId, nothing is taken from the open record then
+        *   not the open one gives that record's eId, nothing is taken from the open record then. An event that is
+        *   about no record at all (something asked for on the load screen) gives noRecord: true, it gets no eId
+        *   and nothing is taken from the open record either
         */
         logEvent: async function (eventType, opts = {}) {
             let prefStore = usePreferenceStore()
@@ -3737,14 +3739,18 @@ export const useProfileStore = defineStore('profile', {
                 return false
             }
 
+            // Is this event about the open record. Not when the caller said which record it is about, or that it
+            // is about none: the open one is then another record (on the load screen it is still the one they
+            // worked on before), and its eId and lccn would end up on this event
+            let aboutOpenRecord = !opts.eId && !opts.noRecord
+
             // pull eId and lccn from activeProfile if not provided
-            let eId = opts.eId || (this.activeProfile && this.activeProfile.eId) || null
+            let eId = opts.eId || (aboutOpenRecord && this.activeProfile && this.activeProfile.eId) || null
             let lccn = opts.lccn || null
             let instanceId = opts.instanceId || null
 
-            // try to extract lccn and instanceId from the record XML if available. Not when the caller said which
-            // record this is about: the open one can be another record, and its lccn would end up on this event
-            if (!opts.eId && (!lccn || !instanceId)) {
+            // try to extract lccn and instanceId from the record XML if available
+            if (aboutOpenRecord && (!lccn || !instanceId)) {
                 try {
                     let xml = await utilsExport.buildXML(this.activeProfile)
                     if (xml && xml.xlmStringBasic) {
