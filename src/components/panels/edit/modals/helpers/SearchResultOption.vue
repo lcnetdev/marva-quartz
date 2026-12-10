@@ -1,6 +1,6 @@
 <template>
     <div v-if="searchResults && searchResults[searchType].length > 0" class="subject-section"
-        :class="{ 'scrollable-subjects': preferenceStore.returnValue('--b-edit-complex-scroll-independently'), 'small-container': this.numPopulatedResults() == 3 && preferenceStore.returnValue('--b-edit-complex-scroll-independently'), 'medium-container': this.numPopulatedResults() == 2 && preferenceStore.returnValue('--b-edit-complex-scroll-independently'), 'large-container': this.numPopulatedResults() == 1 && preferenceStore.returnValue('--b-edit-complex-scroll-independently') }">
+        :class="{ 'scrollable-subjects': preferenceStore.returnValue('--b-edit-complex-scroll-independently'), 'small-container': this.numPopulatedResults() >= 3 && preferenceStore.returnValue('--b-edit-complex-scroll-independently'), 'medium-container': this.numPopulatedResults() == 2 && preferenceStore.returnValue('--b-edit-complex-scroll-independently'), 'large-container': this.numPopulatedResults() == 1 && preferenceStore.returnValue('--b-edit-complex-scroll-independently') }">
         <span class="subject-results-heading">{{ label }}</span>
         <span id="search-in-holder" v-if="label == 'LCNAF' && !['GEO', 'HUBS', 'ENTITIES'].includes(searchMode)">
             &nbsp;
@@ -256,6 +256,13 @@ export default {
   -webkit-box-shadow: inset 0px 0px 5px #c1c1c1;
   -moz-box-shadow: inset 0px 0px 5px #c1c1c1;
   box-shadow: inset 0px 0px 5px #c1c1c1;
+}
+
+
+@media (height < 600px){
+  div:has(.subject-section){
+    overflow: scroll !important;
+  }
 }
 
 </style>
