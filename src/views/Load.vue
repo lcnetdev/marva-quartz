@@ -866,6 +866,7 @@ export default {
       console.log("useInstanceProfile", useInstanceProfile)
       let useLoadUrl = ''
       let marva001 = null
+      let newEId = null
       let loadEventType = 'LOAD_FROM_LCCN'
       if (this.lccnLoadSelected) {
         useLoadUrl = this.lccnLoadSelected.bfdbPackageURL
@@ -878,7 +879,10 @@ export default {
         // continue on with a empty profile
         try {
           marva001 = await utilsNetwork.getMarva001()
-          this.profileStore.logEvent('001_REQUESTED', { metadata: [marva001] })
+          // the record open right now is still the one they worked on before, so the new one gets its eId here
+          // already and the event is logged under that
+          newEId = utilsBlankRecord.newEId()
+          this.profileStore.logEvent('001_REQUESTED', { eId: newEId, instanceId: marva001, metadata: [marva001] })
           loadEventType = 'CREATED_RECORD'
 
         } catch(err){
@@ -1020,7 +1024,7 @@ export default {
       if (!useProfile.eId) {
         // let uuid = 'e' + decimalTranslator.new()
         // uuid = uuid.substring(0, 8)
-        let uuid = 'e' + Date.now().toString()
+        let uuid = newEId || 'e' + Date.now().toString()
         useProfile.eId = uuid
         useProfile.neweId = true
       }

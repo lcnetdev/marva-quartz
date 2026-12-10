@@ -3718,7 +3718,8 @@ export const useProfileStore = defineStore('profile', {
         /**
         * Log an event to the backend, extracting user/record info from current state
         * @param {string} eventType - e.g. "LOAD_FROM_LCCN", "LOAD_FROM_COPYCAT", "CREATED_RECORD"
-        * @param {object} opts - optional overrides: eId, lccn, instanceId, metadata
+        * @param {object} opts - optional overrides: eId, lccn, instanceId, metadata. An event about a record that is
+        *   not the open one gives that record's eId, nothing is taken from the open record then
         */
         logEvent: async function (eventType, opts = {}) {
             let prefStore = usePreferenceStore()
@@ -3741,8 +3742,9 @@ export const useProfileStore = defineStore('profile', {
             let lccn = opts.lccn || null
             let instanceId = opts.instanceId || null
 
-            // try to extract lccn and instanceId from the record XML if available
-            if (!lccn || !instanceId) {
+            // try to extract lccn and instanceId from the record XML if available. Not when the caller said which
+            // record this is about: the open one can be another record, and its lccn would end up on this event
+            if (!opts.eId && (!lccn || !instanceId)) {
                 try {
                     let xml = await utilsExport.buildXML(this.activeProfile)
                     if (xml && xml.xlmStringBasic) {
