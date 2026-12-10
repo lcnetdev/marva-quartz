@@ -1,5 +1,5 @@
 <template>
-    <span :data-tooltip="useLabel" class="simptip-position-right" v-for="icon in useIcon">
+    <span :data-tooltip="useLabel" class="simptip-position-top" v-for="icon in useIcon">
         <span :class="['material-icons-outlined', icon, 'bcp-icon', {'pref': isPreferred, 'notPref': !isPreferred, 'und': isUnd}]"> ({{ icon }})</span>
     </span>
 </template>
@@ -42,6 +42,7 @@ export default {
         },
 
         isPreferred(){
+            console.info("isPreferred? ", this.data)
             return this.data.pref
         },
 
