@@ -42,7 +42,6 @@ export default {
         },
 
         isPreferred(){
-            console.info("isPreferred? ", this.data)
             return this.data.pref
         },
 

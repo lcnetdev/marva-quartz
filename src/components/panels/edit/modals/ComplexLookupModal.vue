@@ -163,7 +163,7 @@
 
       ...mapState(useConfigStore, ['lookupConfig']),
 
-      ...mapState(useProfileStore, ['returnComponentByPropertyLabel', 'duplicateComponentGetId', 'isEmptyComponent', 'returnLccInfo', 'returnStructureByComponentGuid', 'isLatin', 'postNacoStub', 'addClassNumber']),
+      ...mapState(useProfileStore, ['returnComponentByPropertyLabel', 'duplicateComponentGetId', 'isEmptyComponent', 'returnLccInfo', 'returnStructureByComponentGuid', 'isLatin', 'postNacoStub', 'addClassNumber', 'nacoStubReturnMainTitle', 'nacoStubReturnDate']),
 
       ...mapState(usePreferenceStore, ['diacriticUseValues', 'diacriticUse','diacriticPacks', 'lastComplexLookupString']),
 
@@ -949,6 +949,14 @@
         }
       },
 
+      addTitleTo670: function(idx){
+        // get title information
+        let mainTitle = this.nacoStubReturnMainTitle()
+        let mainTitleDate = this.nacoStubReturnDate()
+
+        let title = ` ${mainTitle}, ${mainTitleDate}`
+        this.source670s[idx]['note'] += title
+      },
       add670: function(){
         this.source670s.push({'note': '$a'})
       },
@@ -2207,6 +2215,7 @@
                     <!-- 667 Note: <textarea type=text v v-model='note667' class="eval-note" /> -->
                     <template v-for="(code, idx) of source670s">
                       670 Note: <textarea type=text v-model='code.note' class="eval-note" />
+                      <button @click="addTitleTo670(idx)" class="material-icons bcp-icon">title</button>
                       <button @click="removeAdded670(idx)" class="material-icons bcp-icon">delete</button><br>
                     </template>
                     <!-- <template v-for="idx in source670s">
