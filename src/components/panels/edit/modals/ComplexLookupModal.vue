@@ -357,11 +357,6 @@
       },
 
       checkHasBcp: function(val, data, key){
-        console.info("checkHasBcp")
-        console.info("\t key: ", key)
-        console.info("\t val: ", val)
-        console.info("\t data: ", data)
-
         let bcp = false
         let pref = false
         if (key == 'variantLabels'){
@@ -377,17 +372,10 @@
               let checkParts = parts.filter(p => !p.includes('$7')).slice(1).map((p) => p.slice(2))
               let checkString = checkParts.join(' ').replace(/\p{P}/gu, "")
               let stripedVal = val.replace(/\p{P}/gu, "")
-              console.info("\t\t checkParts: ", checkParts)
-              console.info("\t\t\t checkString: ", checkString)
-              console.info("\t\t\t stripedVal: ", stripedVal)
-              console.info("\t\t\t\t match?: ", stripedVal == checkString)
 
               // if (k.includes(val)){
               // if (val.includes(subA)){
               if (stripedVal == checkString){
-                console.info("\t\t k: ", k)
-                console.info("\t\t parts: ", parts)
-                console.info("\t\t subA: ", subA)
                 let hasBcp = k.includes('bcp47')
                 if (hasBcp){
                   bcp = parts.filter(i => i.includes('bcp'))[0].split('(bcp47)')[1]
