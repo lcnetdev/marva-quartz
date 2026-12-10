@@ -201,6 +201,7 @@ import navPaneHeightMixin from '@/lib/navPaneHeightMixin'
 import utilsProfile from '@/lib/utils_profile';
 import utilsNetwork from '@/lib/utils_network';
 import utilsParse from '@/lib/utils_parse';
+import utilsBlankRecord from '@/lib/utils_blank_record';
 import short from 'short-uuid'
 import TimeAgo from 'javascript-time-ago'
 import en from 'javascript-time-ago/locale/en'
@@ -766,6 +767,7 @@ export default {
 
       let bibId = ""
       let marva001 = false
+      let newEId = null
       // what happens with match on other ID?
       if (this.existingLCCN || this.existingISBN || (this.overrideAllow && this.overrideBibid != '')) {
         this.createSubField("e", "overlay bib", dummyField)
@@ -779,7 +781,10 @@ export default {
         }
       } else {
         marva001 = await utilsNetwork.getMarva001()
-        this.profileStore.logEvent('001_REQUESTED', { metadata: [marva001] })
+        // the record open right now is still the one they worked on before, so the new one gets its eId here
+        // already (loadUrl below uses it) and the event is logged under that
+        newEId = utilsBlankRecord.newEId()
+        this.profileStore.logEvent('001_REQUESTED', { eId: newEId, instanceId: marva001, metadata: [marva001] })
         this.createSubField("x", marva001, dummyField)
       }
 
@@ -856,7 +861,7 @@ export default {
 
 
       try {
-        this.loadUrl(profile)
+        this.loadUrl(profile, false, newEId)
       } catch (err) {
         alert("Couldn't load the record with the selected profile.")
         console.error("Failed to load CopyCat record: ", err)
@@ -865,7 +870,7 @@ export default {
     },
 
 
-    loadUrl: async function (useInstanceProfile, multiTestFlag) {
+    loadUrl: async function (useInstanceProfile, multiTestFlag, newEId) {
       if (this.lccnLoadSelected) {
         this.urlToLoad = this.lccnLoadSelected.bfdbPackageURL
 
@@ -943,7 +948,7 @@ export default {
       if (!useProfile.eId) {
         // let uuid = 'e' + decimalTranslator.new()
         // uuid = uuid.substring(0, 8)
-        let uuid = 'e' + Date.now().toString()
+        let uuid = newEId || 'e' + Date.now().toString()
         useProfile.eId = uuid
         useProfile.neweId = true
       }

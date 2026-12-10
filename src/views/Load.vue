@@ -574,7 +574,8 @@ export default {
     },
 
     openLCAPSyncURL() {
-      this.profileStore.logEvent('LCAP_SYNC_REQ', { metadata: [this.urlToLoad] })
+      // about the LCCN that was searched for, not about a record: the open record is still the one they worked on before
+      this.profileStore.logEvent('LCAP_SYNC_REQ', { noRecord: true, metadata: [this.urlToLoad] })
       window.open(`http://c2vlpndmsojump01.loc.gov/foliar/api/fetch_and_load/bib?lccn=${this.urlToLoad}&serialization=json`, '_blank')
     },
 
@@ -866,6 +867,8 @@ export default {
       console.log("useInstanceProfile", useInstanceProfile)
       let useLoadUrl = ''
       let marva001 = null
+      let newEId = null
+      let newRecord = false
       let loadEventType = 'LOAD_FROM_LCCN'
       if (this.lccnLoadSelected) {
         useLoadUrl = this.lccnLoadSelected.bfdbPackageURL
@@ -875,22 +878,20 @@ export default {
       } else if (this.urlToLoad.startsWith("http://") || this.urlToLoad.startsWith("https://") || this.urlToLoad.startsWith("/")) {
         useLoadUrl = this.urlToLoad
       } else if (this.urlToLoad == 'new') {
-        // continue on with a empty profile
-        try {
-          marva001 = await utilsNetwork.getMarva001()
-          this.profileStore.logEvent('001_REQUESTED', { metadata: [marva001] })
-          loadEventType = 'CREATED_RECORD'
-
-        } catch(err){
-          marva001 = '!!testValue!!'
-        }
+        // continue on with a empty profile. Its id (001) is asked for further down, see there
+        newRecord = true
+        loadEventType = 'CREATED_RECORD'
+        // a wait for a search that is still going on (below) is called off, it would come back here and make a second record
+        window.clearTimeout(this.urlToLoadTimer)
+        this.urlToLoadTimer = null
       } else {
         alert("Please enter a valid URL or identifier to load.")
       }
 
 
-      // did they just hit enter and the record is loading, and not ready to go yet
-      if (useLoadUrl.trim() === '' && this.searchByLccnResults && typeof this.searchByLccnResults === 'string') {
+      // did they just hit enter and the record is loading, and not ready to go yet.
+      // A new record does not wait, it takes nothing from the search
+      if (!newRecord && useLoadUrl.trim() === '' && this.searchByLccnResults && typeof this.searchByLccnResults === 'string') {
         if (this.urlToLoadTimer) {
           return false
         }
@@ -965,6 +966,20 @@ export default {
         return false
       }
 
+      if (newRecord) {
+        // The id (001) of the new record. Asked for here and not sooner: an id asked for before one of the
+        // returns above is an id thrown away (the wait for a search up there asked for a new one every 250ms)
+        try {
+          marva001 = await utilsNetwork.getMarva001()
+          // the record open right now is still the one they worked on before, so the new one gets its eId here
+          // already and the event is logged under that
+          newEId = utilsBlankRecord.newEId()
+          this.profileStore.logEvent('001_REQUESTED', { eId: newEId, instanceId: marva001, metadata: [marva001] })
+        } catch(err){
+          marva001 = '!!testValue!!'
+        }
+      }
+
       if (useLoadUrl.trim() !== '') {
 
 
@@ -1020,7 +1035,7 @@ export default {
       if (!useProfile.eId) {
         // let uuid = 'e' + decimalTranslator.new()
         // uuid = uuid.substring(0, 8)
-        let uuid = 'e' + Date.now().toString()
+        let uuid = newEId || 'e' + Date.now().toString()
         useProfile.eId = uuid
         useProfile.neweId = true
       }
