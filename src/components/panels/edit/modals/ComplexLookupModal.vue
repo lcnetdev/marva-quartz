@@ -3191,5 +3191,11 @@ input.prefCheck[type=checkbox]:checked+label {
   background-color: rgb(255, 113, 113);
 }
 
+@media (height < 600px){
+  .modal-entity-select{
+    height: 300px;
+  }
+}
+
 </style>
 
