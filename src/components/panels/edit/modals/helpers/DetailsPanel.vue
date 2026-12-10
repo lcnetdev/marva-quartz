@@ -26,6 +26,7 @@
                 </span>
                 <br>
                 <span v-if="!checkIsUsable(contextData)" class="not-usable">{{ getUsabilityNote(contextData) }}</span>
+                <span v-else-if="hasUsageNote(contextData)" class="usage-note">{{ getUsabilityNote(contextData) }}</span>
                 <br>
                 <span>{{ contextData.uri.split("/").at(-1) }}</span>
             </h3>
@@ -80,14 +81,14 @@
             <template v-for="key in panelDetailOrder">
                 <div v-if="contextData[key] && contextData[key].length > 0">
                     <template
-                        v-if="contextData[key] && contextData[key].length > 0 && ['nonlatinLabels', 'variantLabels', 'varianttitles', 'contributors', 'relateds', 'hasEarlierEstablishedForms', 'hasLaterEstablishedForms'].includes(key)">
+                        v-if="contextData[key] && contextData[key].length > 0 && ['nonlatinLabels', 'variantLabels', 'varianttitles', 'contributors', 'relateds', 'hasReciprocalAuthoritys', 'hasEarlierEstablishedForms', 'hasLaterEstablishedForms'].includes(key)">
                         <div class="modal-context-data-title">{{ Object.keys(this.labelMap).includes(key) ?
                             this.labelMap[key] : key }}:</div>
                         <ul class="details-list">
                             <li class="modal-context-data-li" v-if="Array.isArray(contextData[key])"
                                 v-for="(v, idx) in contextData[key]" v-bind:key="'var' + idx">
                                 <span v-if="key != 'sees' && key != 'relateds'">{{ v }}</span>
-                                <div v-else-if="['relateds'].includes(key)">
+                                <div v-else-if="['relateds', 'hasReciprocalAuthoritys'].includes(key)">
                                     {{ v }}<button class="material-icons see-search"
                                         @click="newSearch(v)">search</button>
                                 </div>
@@ -323,6 +324,7 @@ export default {
                 "subjects": "Subjects",
                 "marcKeys": "MARC Key",
                 "relateds": "Related",
+                "hasReciprocalAuthoritys": "Has Reciprocal Authorities",
                 "contributors": "Contributors",
                 "identifiers": "Identifiers",
                 "sees": "See Also",
@@ -338,7 +340,7 @@ export default {
             },
 
             panelDetailOrder: [
-                "notes", "gacs", "nonlatinLabels", "variantLabels", "varianttitles", "contributors", "relateds", "hasEarlierEstablishedForms", "hasLaterEstablishedForms",
+                "notes", "gacs", "nonlatinLabels", "variantLabels", "varianttitles", "contributors", "relateds", "hasReciprocalAuthoritys", "hasEarlierEstablishedForms", "hasLaterEstablishedForms",
                 "birthdates", "deathdates", "birthplaces",
                 "locales", "activityfields", "occupations", "languages",
                 "sources", "sees", "lcclasses", "lcclasss", "identifiers", "broaders",
@@ -372,6 +374,10 @@ export default {
             if (needsNote.length == 0){
                 needsNote = sources.filter((i) => i.includes("not valid for use as a subject") ? true : false)
             }
+            if (needsNote.length == 0){
+                needsNote = sources.filter((i) => i.toLowerCase().includes("subject usage") ? true : false)
+            }
+
             let invalidSubdivision = data.invalidGeoSub
             if (invalidSubdivision){
                 needsNote = ['The previous element in the heading is NOT "May Subd Geog," you cannot continue with this heading.']
@@ -396,6 +402,15 @@ export default {
             }
 
             return !needsUpdate
+        },
+        hasUsageNote: function(data){
+            let notes = data.notes || []
+            let sources = data.sources || []
+
+            let hasUsageNote = notes.filter((i) => i.toLowerCase().includes("subject suage") ? true : false).length > 0
+            let hasUsageSource = sources.filter((i) => i.toLowerCase().includes("subject suage") ? true : false).length > 0
+
+            return hasUsageNote || hasUsageSource
         },
         newSearch: function (term) {
             this.$emit('newSearch', term)
