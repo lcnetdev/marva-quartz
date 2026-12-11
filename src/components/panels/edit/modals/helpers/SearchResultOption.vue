@@ -131,8 +131,9 @@ export default {
                 needsUpdate = sources.filter((i) => i.includes("not valid for use as a subject") ? true : false).length > 0
             }
 
-
-            console.info("needsUpdate: ", needsUpdate)
+            if (data.extra.lcusages){
+                needsUpdate = true
+            }
 
             return !needsUpdate
         },

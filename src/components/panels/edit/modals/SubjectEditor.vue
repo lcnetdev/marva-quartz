@@ -1845,8 +1845,6 @@ export default {
       if (!that.nafSearchType.includes('Auth')){
         that.nafSearch(that.nafSearchType)
       }
-      // console.info("nafSearchType: ", that.nafSearchType)
-
     }, 500),
 
     navStringClick: function (event) {
@@ -2704,6 +2702,7 @@ export default {
       for (let idx in this.components) {
         this.checkValidSubdivision(idx)
         let c = this.components[idx]
+
         if (!c.uri && !c.literal) {
           allHaveURI = false
         }

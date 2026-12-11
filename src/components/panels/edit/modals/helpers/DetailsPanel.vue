@@ -380,6 +380,9 @@ export default {
             if (needsNote.length == 0){
                 needsNote = sources.filter((i) => i.toLowerCase().includes("subject usage") ? true : false)
             }
+            if (data.lcusages && needsNote.length == 0){
+                needsNote = data.lcusages
+            }
 
             let invalidSubdivision = data.invalidGeoSub
             if (invalidSubdivision){
@@ -398,6 +401,10 @@ export default {
 
             if (!needsUpdate){
                 needsUpdate = sources.filter((i) => i.includes("not valid for use as a subject") ? true : false).length > 0
+            }
+
+            if (data.lcusages){
+                needsUpdate = true
             }
 
             let invalidSubdivision = data.invalidGeoSub
