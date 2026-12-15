@@ -12,6 +12,11 @@
             <button @click="setNafSearch('all')" :class="[{ 'active': (nafSearch === 'all') }]">all</button>
             <button @click="setNafSearch('keyword')" :class="[{ 'active': (nafSearch === 'keyword') }]">keyword</button>
         </span>
+        <span id="search-in-holder" v-if="['ENTITIES'].includes(searchMode)">
+            &nbsp;
+            <button @click="setNafSearch('topic')" :class="[{ 'active': (nafSearch === 'topic' ) }]">Topic</button>
+            <button @click="setNafSearch('child')" :class="[{ 'active': (nafSearch === 'child') }]">Children's Topic</button>
+        </span>
         <div v-for="(value, ix) in searchResults[searchType]" @click="$emit('selectContext', calculateIndex(ix))"
             @mouseover="setPickPosition(calculateIndex(ix))" :data-id="calculateIndex(ix)" :key="value.uri"
             :class="['fake-option', {'not-usable': !checkIsUsable(value), 'unselected': (currSel != calculateIndex(ix)), 'selected': (currSel == calculateIndex(ix)), 'picked': (pickLookup[calculateIndex(ix)] && pickLookup[calculateIndex(ix)].picked) }]">
