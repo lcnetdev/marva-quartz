@@ -1315,6 +1315,8 @@ export default {
     },
 
     searchModeSwitch: async function (mode) {
+      const was = this.searchMode
+      console.info("was: ", was)
       this.searchMode = mode
 
       /**
@@ -1450,8 +1452,14 @@ export default {
               }
             }
           }
-		}
+      }
     } else if (mode == 'ENTITIES'){
+      // set search type
+      // if it was children's keep it children's
+      // otherwise, 'topic'
+      console.info("mode: ", mode)
+
+
       // change "--" to other "--"	this might be the one -> "‑‑"
       this.subjectString = this.subjectString.replace("--", "‑‑")
       let savedComponents = JSON.parse(JSON.stringify(this.components))
