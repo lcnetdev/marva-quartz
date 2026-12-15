@@ -258,4 +258,9 @@ li {
   border: solid 1px #CCC;
   cursor: pointer;
 }
+
+:deep() span[class^=pos-]{
+  white-space: pre;
+}
+
 </style>
