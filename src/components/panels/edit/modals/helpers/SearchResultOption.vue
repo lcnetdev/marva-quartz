@@ -14,8 +14,8 @@
         </span>
         <span id="search-in-holder" v-if="['ENTITIES'].includes(searchMode)">
             &nbsp;
-            <button @click="setNafSearch('topic')" :class="[{ 'active': (nafSearch === 'topic' ) }]">Topic</button>
-            <button @click="setNafSearch('child')" :class="[{ 'active': (nafSearch === 'child') }]">Children's Topic</button>
+            <button @click="setNafSearch('topic')" :class="[{ 'active': (nafSearch === 'subject' ) }]">LCSH</button>
+            <button @click="setNafSearch('cyac')" :class="[{ 'active': (nafSearch === 'cyac') }]">CYAC</button>
         </span>
         <div v-for="(value, ix) in searchResults[searchType]" @click="$emit('selectContext', calculateIndex(ix))"
             @mouseover="setPickPosition(calculateIndex(ix))" :data-id="calculateIndex(ix)" :key="value.uri"
@@ -90,6 +90,8 @@ export default {
                 'geo': 'NAF Geographic',
                 'all': 'NAF All',
                 'keyword': 'keyword',
+                'subject': 'subject',
+                'cyac': 'cyac'
             }
         }
     },
@@ -228,6 +230,8 @@ export default {
                 'NAF Geographic': 'geo',
                 'NAF All': 'all',
                 'keyword': 'keyword',
+                'subject': 'subject',
+                'child': 'cyac',
             }
 
         this.nafSearch = map[this.nafSearchType]

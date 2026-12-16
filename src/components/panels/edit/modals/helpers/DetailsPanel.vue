@@ -242,7 +242,7 @@
                         </template>
                         <template v-for="key in panelDetailOrder">
                             <template
-                                v-if='contextData[key] && contextData[key].length > 0 && ["notes", "collections", "rdftypes", "subjects", "marcKeys", "vernacularMarcKeys", "vernacularLabels", "rdftypes", "lcclasss", "hasRelatedAuthoritys", "useFors"].includes(key)'>
+                                v-if='contextData[key] && contextData[key].length > 0 && ["notes", "collections", "rdftypes", "subjects", "marcKeys", "vernacularMarcKeys", "vernacularLabels", "rdftypes", "lcclasss", "hasRelatedAuthoritys", "useFors", "lcusages"].includes(key)'>
                                 <div class="modal-context-data-title">{{ Object.keys(this.labelMap).includes(key) ?
                                     this.labelMap[key] : key }}:</div>
                                 <ul>
@@ -336,7 +336,8 @@ export default {
                 "hasEarlierEstablishedForms": "Earlier Established Forms",
                 "hasLaterEstablishedForms": "Later Established Forms",
                 "useFors": "Use For",
-                "rdftypes": "RDF Types"
+                "rdftypes": "RDF Types",
+                "lcusages": "LC Usage",
             },
 
             panelDetailOrder: [
@@ -345,7 +346,7 @@ export default {
                 "locales", "activityfields", "occupations", "languages",
                 "sources", "sees", "lcclasses", "lcclasss", "identifiers", "broaders",
                 "collections", "subjects", "marcKeys", "vernacularMarcKeys", "vernacularLabels", "rdftypes", "hasRelatedAuthoritys",
-                "useFors"
+                "useFors", "lcusages"
             ],
         }
     },
