@@ -39,25 +39,14 @@ const utilsNetwork = {
       "controllerSubjectsSimple": new AbortController(),
       "controllerSubjectsSimpleComplex": new AbortController(),
       "controllerPayloadSubjectsSimpleSubdivision": new AbortController(),
-      "controllerPayloadSubjectsComplexSubdivision": new AbortController(),
-      "controllerSubjectsComplexPart": new AbortController(),
-      "controllerSubjectsComplexSearchVal": new AbortController(),
-      "controllerSubjectsComplex": new AbortController(),
       "controllerHierarchicalGeographic": new AbortController(),
-      "controllerWorksAnchored": new AbortController(),
-      "controllerWorksKeyword": new AbortController(),
       "controllerHubsAnchored": new AbortController(),
       "controllerHubsKeyword": new AbortController(),
-      "controllerTemporal": new AbortController(),
-      "controllerGenre": new AbortController(),
       "controllerHierarchicalGeographicLCSH": new AbortController(),
-      "controllerGeographicLCSH": new AbortController(),
-      "controllerGeographicLCNAF": new AbortController(),
       "controllerCyak": new AbortController(),
       "exactName": new AbortController(),
       "exactSubject": new AbortController(),
       "lccnSearchController": new AbortController(),
-      "controllerEntities": new AbortController(),
     },
     subjectSearchActive: false,
 
@@ -1799,14 +1788,7 @@ const utilsNetwork = {
           processor: 'lcAuthorities',
           url: [subjectUrlTemporal],
           searchValue: searchVal,
-          signal: this.controllers.controllerTemporal.signal
-        }
-
-        let searchPayloadGenre = {
-          processor: 'lcAuthorities',
-          url: [subjectUrlGenre],
-          searchValue: searchVal,
-          signal: this.controllers.controllerGenre.signal
+          signal: this.controllers.controllerSubjectsSimple.signal
         }
 
         let searchPayloadGeographicSubdivision = {
@@ -1833,21 +1815,15 @@ const utilsNetwork = {
           processor: 'lcAuthorities',
           url: [subjectUrlGeographicLCSH],
           searchValue: searchVal,
-          signal: this.controllers.controllerGeographicLCSH.signal
+          signal: this.controllers.controllerSubjectsSimple.signal
         }
         let searchPayloadGeographicLCNAF = {
           processor: 'lcAuthorities',
           url: [subjectUrlGeographicLCNAF],
           searchValue: searchVal,
-          signal: this.controllers.controllerGeographicLCNAF.signal
+          signal: this.controllers.controllerNames.signal
         }
 
-        // let searchPayloadWorksAnchored = {
-        //   processor: 'lcAuthorities',
-        //   url: [worksUrlAnchored],
-        //   searchValue: searchVal,
-        //   signal: this.controllers.controllerWorksAnchored.signal
-        // }
         let searchPayloadHubsAnchored = {
           processor: 'lcAuthorities',
           url: [hubsUrlAnchored],
@@ -2618,22 +2594,25 @@ const utilsNetwork = {
       let searchPayloadSubjectsSimpleComplex = this.buildPayload(subjectUrlSimpleComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
       let searchPayloadSubjectsSimpleSubdivision = this.buildPayload(subjectUrlSimpleSubdivison, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
       let searchPayloadSubjectsSimpleGeoSubdivision = this.buildPayload(subjectUrlSimpleGeoSubdivison, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
-      let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerPayloadSubjectsComplexSubdivision.signal)
-      let searchPayloadSubjectsComplexSearchVal = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSubjectsComplexSearchVal.signal)
-      let searchPayloadSubjectsComplex = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSubjectsComplex.signal)
+      let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+
+      let searchPayloadSubjectsComplexSearchVal = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      let searchPayloadSubjectsComplex = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+
       let searchPayloadChildrenSubjects = this.buildPayload(childrenSubject, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
-      let searchPayloadChildrenSubjectsComplex = this.buildPayload(childrenSubjectComplex, searchVal, true, false, this.controllers.controllerSubjectsComplex.signal)
+      let searchPayloadChildrenSubjectsComplex = this.buildPayload(childrenSubjectComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
       let searchPayloadChildrenSubjectsSubdivision = this.buildPayload(childrenSubjectSubdivision, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
       let searchPayloadHierarchicalGeographic = this.buildPayload(subjectUrlHierarchicalGeographic, searchVal, true, false, this.controllers.controllerHierarchicalGeographic.signal)
       let searchPayloadHubsAnchored = this.buildPayload(hubsUrlAnchored, searchVal, true, false, this.controllers.controllerHubsAnchored.signal)
       let searchPayloadHubsKeyword = this.buildPayload(hubsUrlKeyword, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
-      let searchPayloadEntities = this.buildPayload(subjectEntitiesUrl, searchVal, true, false, this.controllers.controllerEntities.signal)
-      let searchPayloadEntitiesSimpleSupplement = this.buildPayload(subjectEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
-      let searchPayloadEntitiesComplexSupplement = this.buildPayload(subjectEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsComplex.signal)
 
-      let searchPayloadCyacEntities = this.buildPayload(cyacEntitiesUrl, searchVal, true, false, this.controllers.controllerEntities.signal)
+      let searchPayloadEntities = this.buildPayload(subjectEntitiesUrl, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      let searchPayloadEntitiesSimpleSupplement = this.buildPayload(subjectEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
+      let searchPayloadEntitiesComplexSupplement = this.buildPayload(subjectEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+
+      let searchPayloadCyacEntities = this.buildPayload(cyacEntitiesUrl, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
       let searchPayloadCyacEntitiesSimpleSupplement = this.buildPayload(cyacEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
-      let searchPayloadCyacEntitiesComplexSupplement = this.buildPayload(cyacEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsComplex.signal)
+      let searchPayloadCyacEntitiesComplexSupplement = this.buildPayload(cyacEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
 
       let exactPayloadName = this.buildPayload(exactName, searchVal, true, false, this.controllers.exactName.signal)
       let exactPayloadSubject = this.buildPayload(exactSubject, searchVal, true, false, this.controllers.exactSubject.signal)
