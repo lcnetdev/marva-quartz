@@ -101,11 +101,12 @@
           "hasRelatedAuthoritys": "Has Related Authorities",
           "hasEarlierEstablishedForms": "Earlier Established Forms",
           "hasLaterEstablishedForms": "Later Established Forms",
+          "hasReciprocalAuthoritys": "Has Reciprocal Authorities",
           "useFors": "Use For"
 
         },
         panelDetailOrder: [
-            "birthdates","deathdates", "pubDate", "notes", "gacs", "nonlatinLabels", "variantLabels", "varianttitles", "hasEarlierEstablishedForms", "hasLaterEstablishedForms",
+            "birthdates","deathdates", "pubDate", "notes", "gacs", "nonlatinLabels", "variantLabels", "varianttitles", "hasEarlierEstablishedForms", "hasLaterEstablishedForms", "hasReciprocalAuthoritys",
             "contributors", "relateds","establishDates","terminateDates",
             "sources", "lcclasses", "lcclasss", "birthplaces",  "locales",
             "activityfields","occupations","languages", "sees",
@@ -2366,7 +2367,15 @@
                             </li>
                           </ul>
                         </template> -->
-                        <template v-else-if="['hasEarlierEstablishedForms', 'hasLaterEstablishedForms', 'sources'].includes(key)">
+                        <template v-else-if="['hasLaterEstablishedForms', 'hasReciprocalAuthoritys'].includes(key)">
+                          <span class="modal-context-data-title">{{ Object.keys(this.labelMap).includes(key) ? this.labelMap[key] : key }}:</span>
+                          <ul>
+                            <li class="modal-context-data-li" v-if="Array.isArray(activeContext.extra[key])" v-for="(v, idx) in activeContext.extra[key] " v-bind:key="'var' + idx">
+                              {{v}}<button class="material-icons see-search" @click="searchValueLocal = v">search</button>
+                            </li>
+                          </ul>
+                        </template>
+                        <template v-else-if="['hasEarlierEstablishedForms', 'sources'].includes(key)">
                           <span class="modal-context-data-title">{{ Object.keys(this.labelMap).includes(key) ? this.labelMap[key] : key }}:</span>
                           <ul>
                             <li class="modal-context-data-li" v-if="Array.isArray(activeContext.extra[key])" v-for="(v, idx) in activeContext.extra[key] " v-bind:key="'var' + idx">
