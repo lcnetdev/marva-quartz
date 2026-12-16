@@ -1,8 +1,7 @@
 <template>
     <div class="search-results" v-if="searchResults">
         <div v-if="searchResults !== null" style="height: inherit">
-
-            <div v-if="searchResults && searchResults.exact.length > 0" class="subject-section"
+            <div v-if="searchResults && searchResults.exact.length > 0 && searchMode == 'LCSHNAF'" class="subject-section"
                 :class="{ 'scrollable-subjects': preferenceStore.returnValue('--b-edit-complex-scroll-independently') }">
                 <span class="subject-results-heading">Known Label</span>
                 <div v-for="(subject, idx) in searchResults.exact"

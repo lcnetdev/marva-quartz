@@ -2594,8 +2594,8 @@ const utilsNetwork = {
 
       const cyacConceptUrls = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['ENTITIES-CYAC'].url
       let cyacEntitiesUrl = cyacConceptUrls.replace('<QUERY>',searchVal).replace('&count=25','&count=50').replace("<OFFSET>", "1")
-      let cyacEntitiesSimpleSupplementUrl = cyacConceptUrls.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=SimpleType&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
-      let cyacEntitiesComplexSupplementUrl = cyacConceptUrls.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=ComplexType&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
+      let cyacEntitiesSimpleSupplementUrl = cyacConceptUrls.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=SimpleType'
+      let cyacEntitiesComplexSupplementUrl = cyacConceptUrls.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=ComplexType'
 
       if (mode == 'GEO'){
         subjectUrlHierarchicalGeographic = subjectUrlHierarchicalGeographic.replace('&count=4','&count=12').replace("<OFFSET>", "1")

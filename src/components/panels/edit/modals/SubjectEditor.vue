@@ -2153,6 +2153,7 @@ export default {
 
     nafSearch: async function(type){
       this.nafSearchType = type
+      console.info("type: ", type)
       if (['subject', 'cyac'].includes(type)){
         this.conceptSearch()
         return

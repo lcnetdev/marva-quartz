@@ -14,7 +14,7 @@
         </span>
         <span id="search-in-holder" v-if="['ENTITIES'].includes(searchMode)">
             &nbsp;
-            <button @click="setNafSearch('topic')" :class="[{ 'active': (nafSearch === 'subject' ) }]">LCSH</button>
+            <button @click="setNafSearch('subject')" :class="[{ 'active': (nafSearch === 'subject' ) }]">LCSH</button>
             <button @click="setNafSearch('cyac')" :class="[{ 'active': (nafSearch === 'cyac') }]">CYAC</button>
         </span>
         <div v-for="(value, ix) in searchResults[searchType]" @click="$emit('selectContext', calculateIndex(ix))"
