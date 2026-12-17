@@ -9461,7 +9461,7 @@ export const useProfileStore = defineStore('profile', {
                     url: ['https://preprod-8080.id.loc.gov/authorities/subject/label/' + flipped],
                     searchValue: flipped,
                     subjectSearch: true,
-                    signal: utilsNetwork.controllers.exactName.signal,
+                    signal: utilsNetwork.controllers.controllerPrimary.signal,
                 }
 
                 let results = await utilsNetwork.searchExact(exactPayloadName)

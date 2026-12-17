@@ -2177,7 +2177,7 @@ export default {
         url: [namesUrl],
         searchValue: this.components[0].label,
         subjectSearch: true,
-        signal: utilsNetwork.controllers.controllerNames.signal,
+        signal: utilsNetwork.controllers.controllerPrimary.signal,
       }
 
       let tempResults = await utilsNetwork.searchComplex(searchPayloadNames)

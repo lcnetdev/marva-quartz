@@ -707,6 +707,7 @@ export const useConfigStore = defineStore('config', {
       "modes":[
         {
           'hier':{"url":"https://preprod-8080.id.loc.gov/authorities/suggest2/?q=<QUERY>&count=25&rdftype=HierarchicalGeographic", "all":true},
+          'GEO Combined':{"url":"https://preprod-8080.id.loc.gov/authorities/suggest2/?q=<QUERY>&count=25&rdftype=Geographic", "all":true},
           'All': {"url":"https://preprod-8080.id.loc.gov/authorities/suggest2/?q=<QUERY>&count=25&rdftype=HierarchicalGeographic&memberOf=http://id.loc.gov/authorities/subjects/collection_GeographicSubdivisions", "all":true}
         }
       ]

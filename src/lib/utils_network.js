@@ -284,7 +284,7 @@ const utilsNetwork = {
             url: ["https://id.loc.gov/suggest2/?q="+id + "&memberOf=-http://id.loc.gov/entities/subjects/collection_SubjectEntities&memberOf=-http://id.loc.gov/entities/subjects/ChildrensSubjectEntities"],
             searchValue: id,
             subjectSearch: true,
-            signal: this.controllers.exactSubject.signal,
+            signal: this.controllers.controllerPrimary.signal,
         }
         results = await this.searchComplex(payload)
       } catch(err){
@@ -2563,7 +2563,9 @@ const utilsNetwork = {
 
       let searchValHierarchicalGeographic = searchVal.replaceAll('‑','-') //.split(' ').join('--')
 
-      let subjectUrlHierarchicalGeographic = useConfigStore().lookupConfig['HierarchicalGeographic'].modes[0]['All'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")
+      let geoUrls = useConfigStore().lookupConfig['HierarchicalGeographic'].modes[0]
+      let subjectUrlHierarchicalGeographic = geoUrls['All'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")
+      let subjectGeoCombined = geoUrls['GEO Combined'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1") + "&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions"
 
       const exactUri = 'https://preprod-8080.id.loc.gov/authorities/<SCHEME>/label/' + searchVal
       let exactName = exactUri.replace('<SCHEME>', 'names')
@@ -2644,6 +2646,7 @@ const utilsNetwork = {
 
       // GEO
       let searchPayloadSubjectsSimpleGeoSubdivision = this.buildPayload(subjectUrlSimpleGeoSubdivison, searchVal, true, true)
+      let searchPayloadGeoCombined = this.buildPayload(subjectGeoCombined, searchVal, true, true)
 
       // Hubs
       let searchPayloadHubsAnchored = this.buildPayload(hubsUrlAnchored, searchVal, true, false)
@@ -2683,6 +2686,7 @@ const utilsNetwork = {
       let resultsEntitiesCyac = []
       let resultsEntitiesCyacSimpleSupplement = []
       let resultsEntitiesCyacComplexSupplement = []
+      let resultsGeoCombined = []
 
       if (mode == "LCSHNAF"){
         [resultsNames, resultsNamesGeo, resultsNamesSubdivision, resultsSubjectsSimple, resultsPayloadSubjectsSimpleSubdivision, resultsHierarchicalGeographic, resultsSubjectsSimpleComplex, resultsExactName, resultsExactSubject] = await Promise.all([
@@ -2727,10 +2731,12 @@ const utilsNetwork = {
         ]);
 
       }else if (mode == "GEO"){
-        [resultsHierarchicalGeographic, resultsPayloadSubjectsSimpleSubdivision, resultsNamesSubdivision] = await Promise.all([
+        // [resultsHierarchicalGeographic, resultsPayloadSubjectsSimpleSubdivision, resultsNamesSubdivision] = await Promise.all([
+        [resultsGeoCombined, resultsHierarchicalGeographic] = await Promise.all([
+            this.searchComplex(searchPayloadGeoCombined),
             this.searchComplex(searchPayloadHierarchicalGeographic),
-            this.searchComplex(searchPayloadSubjectsSimpleGeoSubdivision),
-            this.searchComplex(searchPayloadNamesSubdivision),
+            // this.searchComplex(searchPayloadSubjectsSimpleGeoSubdivision),
+            // this.searchComplex(searchPayloadNamesSubdivision),
         ]);
 
       }else if (mode == "HUBS"){
@@ -2769,6 +2775,7 @@ const utilsNetwork = {
         resultsSubjectsComplexSubdivision1,
         resultsSubjectsComplex,
         resultsSubjectsComplexSearchVal,
+        resultsGeoCombined,
         resultsHierarchicalGeographic,
         resultsHubsAnchored,
         resultsHubsKeyword,
@@ -2866,6 +2873,10 @@ const utilsNetwork = {
 
       let combinedCyacEntities = resultsEntitiesCyac.concat(resultsEntitiesCyacSimpleSupplement).concat(resultsEntitiesCyacComplexSupplement).filter((term) => !term.literal)
       combinedCyacEntities.sort((a,b) => a.suggestLabel.localeCompare(b.suggestLabel))
+
+      if (mode == 'GEO'){
+        resultsPayloadSubjectsSimpleSubdivision = resultsGeoCombined
+      }
 
       let results = {
         'subjectsSimple': pos == 0 ? resultsSubjectsSimple : resultsPayloadSubjectsSimpleSubdivision,
