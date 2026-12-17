@@ -1200,7 +1200,7 @@ export default {
             type = this.componetLookup[id + offset][tempSs].type
           } catch(e) {
             type = null
-            console.error("failed to get type: ", e)
+            console.error("Failed to get type.")
           }
         }
         this.components.push({

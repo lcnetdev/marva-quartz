@@ -33,6 +33,10 @@ const utilsNetwork = {
 
     //Controllers to manage searches
     controllers: { // there's got to be a better way
+      "controllerPrimary": new AbortController(),
+      "controllerSecondary": new AbortController(),
+      "controllerMisc": new AbortController(),
+
       "controllerNames": new AbortController(),
       "controllerNamesGeo": new AbortController(),
       "controllerNamesSubdivision": new AbortController(),
@@ -2484,7 +2488,10 @@ const utilsNetwork = {
     /**
      *
      */
-    buildPayload: function(url, searchVal, subjectsearch, subdivision, signal){
+    buildPayload: function(url, searchVal, subjectsearch, subdivision, signal=false){
+      if (!signal){
+        signal = this.controllers.controllerPrimary.signal
+      }
       let payload = {
         processor: 'lcAuthorities',
         url: [url],
@@ -2580,42 +2587,75 @@ const utilsNetwork = {
       searchVal = decodeURIComponent(searchVal)
       complexVal = decodeURIComponent(complexVal)
 
+      // let searchPayloadNames = this.buildPayload(namesUrl, searchVal, true, false, this.controllers.controllerNames.signal)
+      // let searchPayloadNamesGeo = this.buildPayload(namesGeoUrl, searchVal, true, false, this.controllers.controllerNamesGeo.signal)
+      // let searchPayloadNamesSubdivision = this.buildPayload(namesUrlSubdivision, searchVal, true, true, this.controllers.controllerNamesSubdivision.signal)
+      // let searchPayloadSubjectsSimple = this.buildPayload(subjectUrlSimple, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadSubjectsSimpleSubdivision = this.buildPayload(subjectUrlSimpleSubdivison, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+      // let searchPayloadHierarchicalGeographic = this.buildPayload(subjectUrlHierarchicalGeographic, searchVal, true, false, this.controllers.controllerHierarchicalGeographic.signal)
+      // let searchPayloadSubjectsSimpleComplex = this.buildPayload(subjectUrlSimpleComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let searchPayloadSubjectsSimpleGeoSubdivision = this.buildPayload(subjectUrlSimpleGeoSubdivison, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+      // let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+      // let searchPayloadChildrenSubjects = this.buildPayload(childrenSubject, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadChildrenSubjectsComplex = this.buildPayload(childrenSubjectComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let searchPayloadChildrenSubjectsSubdivision = this.buildPayload(childrenSubjectSubdivision, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+      // let searchPayloadHubsAnchored = this.buildPayload(hubsUrlAnchored, searchVal, true, false, this.controllers.controllerHubsAnchored.signal)
+      // let searchPayloadHubsKeyword = this.buildPayload(hubsUrlKeyword, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
+      // let searchPayloadEntities = this.buildPayload(subjectEntitiesUrl, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadEntitiesSimpleSupplement = this.buildPayload(subjectEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
+      // let searchPayloadEntitiesComplexSupplement = this.buildPayload(subjectEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let searchPayloadCyacEntities = this.buildPayload(cyacEntitiesUrl, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadCyacEntitiesSimpleSupplement = this.buildPayload(cyacEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
+      // let searchPayloadCyacEntitiesComplexSupplement = this.buildPayload(cyacEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let searchPayloadSubjectsComplexSearchVal = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadSubjectsComplex = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let exactPayloadName = this.buildPayload(exactName, searchVal, true, false, this.controllers.exactName.signal)
+      // let exactPayloadSubject = this.buildPayload(exactSubject, searchVal, true, false, this.controllers.exactSubject.signal)
+
       // {
       //   processor: 'lcAuthorities',
-      //   url: [url],
-      //   searchValue: searchVal,
-      //   subjectSearch: true,
-      //   signal: signal,
+      //  url: [url],
+      //  searchValue: searchVal,
+      //  subjectSearch: subjectsearch,
+      //  subdivision: subdivision,
+      //  signal: signal,
       // }
-      let searchPayloadNames = this.buildPayload(namesUrl, searchVal, true, false, this.controllers.controllerNames.signal)
-      let searchPayloadNamesGeo = this.buildPayload(namesGeoUrl, searchVal, true, false, this.controllers.controllerNamesGeo.signal)
-      let searchPayloadNamesSubdivision = this.buildPayload(namesUrlSubdivision, searchVal, true, true, this.controllers.controllerNamesSubdivision.signal)
-      let searchPayloadSubjectsSimple = this.buildPayload(subjectUrlSimple, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
-      let searchPayloadSubjectsSimpleComplex = this.buildPayload(subjectUrlSimpleComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
-      let searchPayloadSubjectsSimpleSubdivision = this.buildPayload(subjectUrlSimpleSubdivison, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
-      let searchPayloadSubjectsSimpleGeoSubdivision = this.buildPayload(subjectUrlSimpleGeoSubdivison, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
-      let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
 
-      let searchPayloadSubjectsComplexSearchVal = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
-      let searchPayloadSubjectsComplex = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // Exact Match
+      let exactPayloadName    = this.buildPayload(exactName, searchVal, true, false)
+      let exactPayloadSubject = this.buildPayload(exactSubject, searchVal, true, false)
 
-      let searchPayloadChildrenSubjects = this.buildPayload(childrenSubject, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
-      let searchPayloadChildrenSubjectsComplex = this.buildPayload(childrenSubjectComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
-      let searchPayloadChildrenSubjectsSubdivision = this.buildPayload(childrenSubjectSubdivision, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
-      let searchPayloadHierarchicalGeographic = this.buildPayload(subjectUrlHierarchicalGeographic, searchVal, true, false, this.controllers.controllerHierarchicalGeographic.signal)
-      let searchPayloadHubsAnchored = this.buildPayload(hubsUrlAnchored, searchVal, true, false, this.controllers.controllerHubsAnchored.signal)
-      let searchPayloadHubsKeyword = this.buildPayload(hubsUrlKeyword, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
+      // LCSHNAF
+      let searchPayloadNames                       = this.buildPayload(namesUrl, searchVal, true, false)
+      let searchPayloadNamesGeo                    = this.buildPayload(namesGeoUrl, searchVal, true, false)
+      let searchPayloadNamesSubdivision            = this.buildPayload(namesUrlSubdivision, searchVal, true, true)
+      let searchPayloadSubjectsSimple              = this.buildPayload(subjectUrlSimple, searchVal, true, false)
+      let searchPayloadSubjectsSimpleSubdivision   = this.buildPayload(subjectUrlSimpleSubdivison, searchVal, true, true)
+      let searchPayloadHierarchicalGeographic      = this.buildPayload(subjectUrlHierarchicalGeographic, searchVal, true, false)
+      let searchPayloadSubjectsSimpleComplex       = this.buildPayload(subjectUrlSimpleComplex, searchVal, true, false)
+      let searchPayloadSubjectsComplexSearchVal    = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSecondary.signal)
+      let searchPayloadSubjectsComplex             = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSecondary.signal)
+      let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerMisc.signal)
 
-      let searchPayloadEntities = this.buildPayload(subjectEntitiesUrl, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
-      let searchPayloadEntitiesSimpleSupplement = this.buildPayload(subjectEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
-      let searchPayloadEntitiesComplexSupplement = this.buildPayload(subjectEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // CYAC
+      let searchPayloadChildrenSubjects            = this.buildPayload(childrenSubject, searchVal, true, false)
+      let searchPayloadChildrenSubjectsComplex     = this.buildPayload(childrenSubjectComplex, searchVal, true, false)
+      let searchPayloadChildrenSubjectsSubdivision = this.buildPayload(childrenSubjectSubdivision, searchVal, true, true)
 
-      let searchPayloadCyacEntities = this.buildPayload(cyacEntitiesUrl, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
-      let searchPayloadCyacEntitiesSimpleSupplement = this.buildPayload(cyacEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
-      let searchPayloadCyacEntitiesComplexSupplement = this.buildPayload(cyacEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // GEO
+      let searchPayloadSubjectsSimpleGeoSubdivision = this.buildPayload(subjectUrlSimpleGeoSubdivison, searchVal, true, true)
 
-      let exactPayloadName = this.buildPayload(exactName, searchVal, true, false, this.controllers.exactName.signal)
-      let exactPayloadSubject = this.buildPayload(exactSubject, searchVal, true, false, this.controllers.exactSubject.signal)
+      // Hubs
+      let searchPayloadHubsAnchored = this.buildPayload(hubsUrlAnchored, searchVal, true, false)
+      let searchPayloadHubsKeyword  = this.buildPayload(hubsUrlKeyword, searchVal, true, false)
+
+      // Entities
+      let searchPayloadEntities                       = this.buildPayload(subjectEntitiesUrl, searchVal, true, false)
+      let searchPayloadEntitiesSimpleSupplement       = this.buildPayload(subjectEntitiesSimpleSupplementUrl, searchVal, true, false)
+      let searchPayloadEntitiesComplexSupplement      = this.buildPayload(subjectEntitiesComplexSupplementUrl, searchVal, true, false)
+      let searchPayloadCyacEntities                   = this.buildPayload(cyacEntitiesUrl, searchVal, true, false)
+      let searchPayloadCyacEntitiesSimpleSupplement   = this.buildPayload(cyacEntitiesSimpleSupplementUrl, searchVal, true, false)
+      let searchPayloadCyacEntitiesComplexSupplement  = this.buildPayload(cyacEntitiesComplexSupplementUrl, searchVal, true, false)
 
 
 
@@ -2644,11 +2684,8 @@ const utilsNetwork = {
       let resultsEntitiesCyacSimpleSupplement = []
       let resultsEntitiesCyacComplexSupplement = []
 
-      resultsExactName = await this.searchExact(exactPayloadName)
-      resultsExactSubject = await this.searchExact(exactPayloadSubject)
-
       if (mode == "LCSHNAF"){
-        [resultsNames, resultsNamesGeo, resultsNamesSubdivision, resultsSubjectsSimple, resultsPayloadSubjectsSimpleSubdivision, resultsHierarchicalGeographic, resultsSubjectsSimpleComplex] = await Promise.all([
+        [resultsNames, resultsNamesGeo, resultsNamesSubdivision, resultsSubjectsSimple, resultsPayloadSubjectsSimpleSubdivision, resultsHierarchicalGeographic, resultsSubjectsSimpleComplex, resultsExactName, resultsExactSubject] = await Promise.all([
             this.searchComplex(searchPayloadNames),
             this.searchComplex(searchPayloadNamesGeo),
             this.searchComplex(searchPayloadNamesSubdivision),
@@ -2656,6 +2693,9 @@ const utilsNetwork = {
             this.searchComplex(searchPayloadSubjectsSimpleSubdivision),
             this.searchComplex(searchPayloadHierarchicalGeographic),
             this.searchComplex(searchPayloadSubjectsSimpleComplex),
+            this.searchExact(exactPayloadName),
+            this.searchExact(exactPayloadSubject),
+
         ]);
 
         // break out the complex searches because they can take a while and slow down all results
@@ -2723,16 +2763,16 @@ const utilsNetwork = {
       let resultList = [
         resultsNames,
         resultsNamesGeo,
-        resultsSubjectsSimple,
-        resultsSubjectsSimpleComplex,
-        resultsPayloadSubjectsSimpleSubdivision,
+        // resultsSubjectsSimple,
+        // resultsSubjectsSimpleComplex,
+        // resultsPayloadSubjectsSimpleSubdivision,
         resultsSubjectsComplexSubdivision1,
         resultsSubjectsComplex,
         resultsSubjectsComplexSearchVal,
         resultsHierarchicalGeographic,
         resultsHubsAnchored,
         resultsHubsKeyword,
-        resultsChildrenSubjects ,
+        // resultsChildrenSubjects,
         resultsChildrenSubjectsComplex ,
         resultsChildrenSubjectsSubdivisions ,
         resultsExactName ,

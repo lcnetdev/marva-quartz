@@ -759,7 +759,7 @@ test('Add a Jurisdiction and check it has the correct XML', async ({ page }) => 
 
     await page.locator('form').filter({ hasText: 'Search LCSH/LCNAF' }).getByRole('textbox').click();
     await page.locator('form').filter({ hasText: 'Search LCSH/LCNAFbolt' }).getByRole('textbox').fill('Kenya. Horticultural Crops Development Authority');
-    await page.getByText('Kenya. Horticultural Crops Development Authority [LCNAF]').click();
+    await page.getByText('Kenya. Horticultural Crops Development Authority [LCNAF]').first().click();
     await page.getByRole('button', { name: 'Add [SHIFT+Enter]' }).click();
     await page.getByText('bf:Work').click();
     await expect(page.locator('#app')).toContainText('<rdfs:labelxmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">Kenya. Horticultural Crops Development Authority</rdfs:label>');
