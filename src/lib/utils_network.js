@@ -2513,6 +2513,7 @@ const utilsNetwork = {
     * @param {string} complexVal - The orginal full string
     * @param {string} mode - the search mode LCSHNAF GEO WORKS HUBS
     * @param {string} nameSearch - what kind of name search to do
+    * @param {string} extraSearchType - for entity search if it's LCSH or CYAC
     * @return {} -
     */
     subjectSearch: async function(searchVal, complexVal, complexSub, mode, extraSearchType){
@@ -2752,7 +2753,7 @@ const utilsNetwork = {
 
       } else if (mode == "ENTITIES"){
         // if CYAC change
-        if (extraSearchType == 'cyac'){
+        if (['child', 'cyac'].includes(extraSearchType)){
           [resultsEntitiesCyac, resultsEntitiesCyacSimpleSupplement, resultsEntitiesCyacComplexSupplement] = await Promise.all([
             this.searchComplex(searchPayloadCyacEntities),
             this.searchComplex(searchPayloadCyacEntitiesSimpleSupplement),
@@ -2878,6 +2879,11 @@ const utilsNetwork = {
       let combinedCyacEntities = resultsEntitiesCyac.concat(resultsEntitiesCyacSimpleSupplement).concat(resultsEntitiesCyacComplexSupplement).filter((term) => !term.literal)
       combinedCyacEntities.sort((a,b) => a.suggestLabel.localeCompare(b.suggestLabel))
 
+      console.info("extraSearchType: ", extraSearchType)
+      console.info("resultsEntitiesCyac: ", resultsEntitiesCyac)
+      console.info("resultsEntitiesCyacSimpleSupplement: ", resultsEntitiesCyacSimpleSupplement)
+      console.info("resultsEntitiesCyacComplexSupplement: ", resultsEntitiesCyacComplexSupplement)
+
       if (mode == 'GEO'){
         resultsPayloadSubjectsSimpleSubdivision = resultsGeoCombined
       }
@@ -2891,10 +2897,10 @@ const utilsNetwork = {
         'subjectsChildren': pos == 0 ? resultsChildrenSubjects : resultsChildrenSubjectsSubdivisions,
         'subjectsChildrenComplex': resultsChildrenSubjectsComplex,
         'exact': exact,
-        'entities': extraSearchType == 'cyac' ? combinedCyacEntities : combinedEntites,
+        'entities': ['child', 'cyac'].includes(extraSearchType) ? combinedCyacEntities : combinedEntites,
       }
 
-      console.info("results: ", results)
+      console.info("results: ", JSON.parse(JSON.stringify(results)))
 
       this.subjectSearchActive = false
 
