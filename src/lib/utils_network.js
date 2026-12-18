@@ -2488,17 +2488,19 @@ const utilsNetwork = {
     /**
      *
      */
-    buildPayload: function(url, searchVal, subjectsearch, subdivision, signal=false){
-      if (!signal){
-        signal = this.controllers.controllerPrimary.signal
+    buildPayload: function(url, searchVal, subjectsearch, subdivision, controller=false){
+      if (!controller){
+        controller = this.controllers.controllerPrimary
       }
+
+      controller.active = true
       let payload = {
         processor: 'lcAuthorities',
         url: [url],
         searchValue: searchVal,
         subjectSearch: subjectsearch,
         subdivision: subdivision,
-        signal: signal,
+        signal: controller.signal, // this only really comes into play when a search takes a long time
       }
 
       return payload
@@ -2523,8 +2525,11 @@ const utilsNetwork = {
 
       if (this.subjectSearchActive){
         for (let controller in this.controllers){
-          this.controllers[controller].abort()
-          this.controllers[controller] = new AbortController()
+          if (this.controllers[controller].active){
+            this.controllers[controller].abort()
+            this.controllers[controller] = new AbortController()
+            this.controllers[controller].active = false
+          }
         }
       }
 
@@ -2562,15 +2567,14 @@ const utilsNetwork = {
       let childrenSubjectSubdivision = cyacURLs.replace('<QUERY>',searchVal).replace('&count=25','&count=4').replace("<OFFSET>", "1")+'&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions&memberOf=-http://id.loc.gov/authorities/subjects/collection_GenreFormSubdivisions'
 
       let searchValHierarchicalGeographic = searchVal.replaceAll('‑','-') //.split(' ').join('--')
-
       let geoUrls = useConfigStore().lookupConfig['HierarchicalGeographic'].modes[0]
       let subjectUrlHierarchicalGeographic = geoUrls['All'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")
-      let subjectGeoCombined = geoUrls['GEO Combined'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1") + "&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions"
+      let subjectGeoCombined = geoUrls['GEO Combined'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsNames).replace("<OFFSET>", "1") + "&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions"
+
 
       const exactUri = 'https://preprod-8080.id.loc.gov/authorities/<SCHEME>/label/' + searchVal
       let exactName = exactUri.replace('<SCHEME>', 'names')
       let exactSubject = exactUri.replace('<SCHEME>', 'subjects')
-
 
       const conceptURLs = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['ENTITIES'].url
       let subjectEntitiesUrl = conceptURLs.replace('<QUERY>',searchVal).replace('&count=25','&count=50').replace("<OFFSET>", "1")
@@ -2635,9 +2639,9 @@ const utilsNetwork = {
       let searchPayloadSubjectsSimpleSubdivision   = this.buildPayload(subjectUrlSimpleSubdivison, searchVal, true, true)
       let searchPayloadHierarchicalGeographic      = this.buildPayload(subjectUrlHierarchicalGeographic, searchVal, true, false)
       let searchPayloadSubjectsSimpleComplex       = this.buildPayload(subjectUrlSimpleComplex, searchVal, true, false)
-      let searchPayloadSubjectsComplexSearchVal    = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSecondary.signal)
-      let searchPayloadSubjectsComplex             = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSecondary.signal)
-      let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerMisc.signal)
+      let searchPayloadSubjectsComplexSearchVal    = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSecondary)
+      let searchPayloadSubjectsComplex             = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSecondary)
+      let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerMisc)
 
       // CYAC
       let searchPayloadChildrenSubjects            = this.buildPayload(childrenSubject, searchVal, true, false)
