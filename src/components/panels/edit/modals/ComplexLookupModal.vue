@@ -781,7 +781,7 @@
         // strip out this error. It's fine for updated NARs
         this.validationResult.validation = this.validationResult.validation.filter((e) => e.message != "'053' ind2 isn't 0.")
         if (this.validationResult.validation && this.validationResult.validation.some(item => item.level == 'ERROR')){
-          this.validationErrors = true
+          this.validationErrors = false
           // no2021014705
           this.validationResult.validation = this.validationResult.validation.filter(item => item.level == 'ERROR')
         }
