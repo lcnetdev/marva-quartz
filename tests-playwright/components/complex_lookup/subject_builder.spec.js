@@ -827,7 +827,7 @@ test('Subject Usage note appears highlighted', async ({ page }) => {
     await page.getByRole('button', { name: 'Monograph', exact: true }).nth(1).click();
     await page.locator('form').filter({ hasText: 'Search LCSH/LCNAF' }).getByRole('textbox').click();
     await page.locator('form').filter({ hasText: 'Search LCSH/LCNAFbolt' }).getByRole('textbox').fill('Mebane (Family : Mebane, N.C.)');
-    await page.getByText('Mebane (Family : Mebane, N.C.)').nth(1).click();
+    await page.getByText('Mebane (Family : Mebane, N.C.)').nth(2).click();
     await expect(page.getByRole('heading')).toContainText('[SUBJECT USAGE: This heading is not valid for use as a subject; use a family name heading from LCSH.]');
 });
 
