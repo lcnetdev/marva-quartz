@@ -87,11 +87,11 @@
                         <ul class="details-list">
                             <li class="modal-context-data-li" v-if="Array.isArray(contextData[key])"
                                 v-for="(v, idx) in contextData[key]" v-bind:key="'var' + idx">
-                                <span v-if="key != 'sees' && key != 'relateds'">{{ v }}</span>
-                                <div v-else-if="['relateds', 'hasReciprocalAuthoritys'].includes(key)">
+                                <div v-if="['relateds', 'hasReciprocalAuthoritys', 'hasLaterEstablishedForms'].includes(key)">
                                     {{ v }}<button class="material-icons see-search"
                                         @click="newSearch(v)">search</button>
                                 </div>
+                                <span v-else-if="key != 'sees' && key != 'relateds'">{{ v }}</span>
                                 <div v-else>
                                     <a target="_blank" :href="'https://id.loc.gov/authorities/label/' + v">{{ v }}</a>
                                     <button class="material-icons see-search" @click="newSearch(v)">search</button>
