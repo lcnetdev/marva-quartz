@@ -266,7 +266,6 @@ const utilsNetwork = {
      * @return {object|string} - returns the JSON object parsed into JS Object or the text body of the response depending if it is json or not
      */
     fetchExactLookup: async function(url, signal=null){
-
       // can't use firewall servers on bibframe.org
       if (useConfigStore().returnUrls.publicEndpoints == true || usePreferenceStore().catInitals == 'mattdev'){
         url = url.replace(/https:\/\/preprod[-0-9]*\.id/i,'https://id')
@@ -2517,8 +2516,6 @@ const utilsNetwork = {
     * @return {} -
     */
     subjectSearch: async function(searchVal, complexVal, complexSub, mode, extraSearchType){
-      console.info("subjectSearch: ", mode)
-      console.info("extraSearchType: ", extraSearchType)
       // subjectSearch: async function(searchVal, complexVal, mode){
       //encode the URLs
       searchVal = encodeURIComponent(searchVal)
@@ -2704,7 +2701,6 @@ const utilsNetwork = {
             this.searchComplex(searchPayloadSubjectsSimpleComplex),
             this.searchExact(exactPayloadName),
             this.searchExact(exactPayloadSubject),
-
         ]);
 
         // break out the complex searches because they can take a while and slow down all results
@@ -2879,11 +2875,6 @@ const utilsNetwork = {
       let combinedCyacEntities = resultsEntitiesCyac.concat(resultsEntitiesCyacSimpleSupplement).concat(resultsEntitiesCyacComplexSupplement).filter((term) => !term.literal)
       combinedCyacEntities.sort((a,b) => a.suggestLabel.localeCompare(b.suggestLabel))
 
-      console.info("extraSearchType: ", extraSearchType)
-      console.info("resultsEntitiesCyac: ", resultsEntitiesCyac)
-      console.info("resultsEntitiesCyacSimpleSupplement: ", resultsEntitiesCyacSimpleSupplement)
-      console.info("resultsEntitiesCyacComplexSupplement: ", resultsEntitiesCyacComplexSupplement)
-
       if (mode == 'GEO'){
         resultsPayloadSubjectsSimpleSubdivision = resultsGeoCombined
       }
@@ -2899,8 +2890,6 @@ const utilsNetwork = {
         'exact': exact,
         'entities': ['child', 'cyac'].includes(extraSearchType) ? combinedCyacEntities : combinedEntites,
       }
-
-      console.info("results: ", JSON.parse(JSON.stringify(results)))
 
       this.subjectSearchActive = false
 

@@ -1456,8 +1456,6 @@ export default {
       // set search type
       // if it was children's keep it children's
       // otherwise, 'topic'
-      console.info("mode: ", mode)
-      console.info("prevMode: ", prevMode)
       if (prevMode == 'CHILD'){
         this.nafSearchType = 'child'
       } else {
@@ -1715,7 +1713,6 @@ export default {
       }
 
       if (searchString.length > 2){
-        console.info(">>>>", that.nafSearchType)
         that.searchResults = await utilsNetwork.subjectSearch(searchString, searchStringFull, complexSub, that.searchMode, that.nafSearchType)
       } else {
         return
@@ -1856,7 +1853,6 @@ export default {
       })
 
       // do the NAF search if there's a type, but not if it's for entities
-      console.info("nafSearchType: ", that.nafSearchType)
       if (!that.nafSearchType.includes('Auth') && !['subject', 'cyac'].includes(that.nafSearchType)){
         that.nafSearch(that.nafSearchType)
       }
@@ -2153,7 +2149,6 @@ export default {
 
     nafSearch: async function(type){
       this.nafSearchType = type
-      console.info("type: ", type)
       if (['subject', 'cyac'].includes(type)){
         this.conceptSearch()
         return
