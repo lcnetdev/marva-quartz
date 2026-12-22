@@ -52,12 +52,9 @@
 
 import { usePreferenceStore } from '@/stores/preference'
 import { useProfileStore } from '@/stores/profile'
-import { useConfigStore } from '@/stores/config'
 import { mapStores, mapState, mapWritableState } from 'pinia'
-import short from 'short-uuid'
 
 import AuthTypeIcon from "@/components/panels/edit/fields/helpers/AuthTypeIcon.vue";
-import utilsNetwork from '@/lib/utils_network';
 
 
 export default {
@@ -106,7 +103,6 @@ export default {
     methods: {
         setNafSearch: function(searchType){
             this.nafSearch = searchType
-
             this.$emit('nafSearch', this.searchMap[searchType])
         },
 
@@ -232,6 +228,7 @@ export default {
                 'keyword': 'keyword',
                 'subject': 'subject',
                 'child': 'cyac',
+                'cyac': 'cyac',
             }
 
         this.nafSearch = map[this.nafSearchType]
