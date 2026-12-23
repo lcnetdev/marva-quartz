@@ -1740,6 +1740,9 @@
       },
 
       displayProvisonalNAR(){
+        if (this.structure && this.structure.propertyURI == "http://id.loc.gov/ontologies/bibframe/expressionOf"){
+          return false
+        }
         if (this.structure && this.structure.valueConstraint && this.structure.valueConstraint.useValuesFrom && this.structure.valueConstraint.useValuesFrom.length>0 && this.structure.valueConstraint.useValuesFrom.join(' ').indexOf('id.loc.gov/authorities/names')>-1){
           return true
         }
@@ -2085,6 +2088,7 @@
 
                 <!-- REMOVE v-if BEFORE PROD USAGE -->
                 <button @click="loadNacoStubModal" style="float: right;" v-if="displayProvisonalNAR() == true">Create NAR</button>
+                <button @click="loadHubStubModal" style="float: right;" v-if="displayHubButton() == true">Create Hub</button>
 
                 <hr style="margin-top: 5px;">
                 <div v-if="activeComplexSearchError" class="complex-lookup-search-error" role="alert">
