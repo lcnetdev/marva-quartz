@@ -3837,6 +3837,8 @@ export const useProfileStore = defineStore('profile', {
             let pubResuts
             let marva001
 
+            console.info("posting: ", xml.xlmStringBasic)
+
             if (postingHub) {
                 pubResuts = await utilsNetwork.publish(xml.xlmStringBasic, this.activeProfile.eId, { id: 'Hub' })
             } else {
