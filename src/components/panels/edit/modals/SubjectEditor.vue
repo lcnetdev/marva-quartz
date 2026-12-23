@@ -1200,7 +1200,7 @@ export default {
             type = this.componetLookup[id + offset][tempSs].type
           } catch(e) {
             type = null
-            console.error("failed to get type: ", e)
+            console.error("Failed to get type.")
           }
         }
         this.components.push({
@@ -1315,6 +1315,7 @@ export default {
     },
 
     searchModeSwitch: async function (mode) {
+      const prevMode = this.searchMode
       this.searchMode = mode
 
       /**
@@ -1450,8 +1451,18 @@ export default {
               }
             }
           }
-		}
+      }
     } else if (mode == 'ENTITIES'){
+      // set search type
+      // if it was children's keep it children's
+      // otherwise, 'topic'
+      if (prevMode == 'CHILD'){
+        this.nafSearchType = 'child'
+      } else {
+        this.nafSearchType = 'subject'
+      }
+
+
       // change "--" to other "--"	this might be the one -> "‑‑"
       this.subjectString = this.subjectString.replace("--", "‑‑")
       let savedComponents = JSON.parse(JSON.stringify(this.components))
@@ -1492,6 +1503,7 @@ export default {
         this.activeComponent = this.components[0]
       } catch(err) { }
     } else {
+      this.nafSearchType = 'auth'
         // Above we took loose components and combined them,
         // here we undo that incase someone made a mistake and the geo
         // term has a subject in it that needs to be split out.
@@ -1840,9 +1852,8 @@ export default {
         // },100)
       })
 
-      // do the NAF search if there's a type
-
-      if (!that.nafSearchType.includes('Auth')){
+      // do the NAF search if there's a type, but not if it's for entities
+      if (!that.nafSearchType.includes('Auth') && !['subject', 'cyac'].includes(that.nafSearchType)){
         that.nafSearch(that.nafSearchType)
       }
     }, 500),
@@ -2131,8 +2142,18 @@ export default {
       }
     },
 
+    conceptSearch: async function(){
+      const searchVal = this.subjectString
+      this.searchApis(searchVal, searchVal, this) // here
+    },
+
     nafSearch: async function(type){
       this.nafSearchType = type
+      if (['subject', 'cyac'].includes(type)){
+        this.conceptSearch()
+        return
+      }
+
       let numResultsNames = usePreferenceStore().returnValue('--b-edit-complex-number-names')
       if (numResultsNames < 10){
         numResultsNames = 10
@@ -2151,7 +2172,7 @@ export default {
         url: [namesUrl],
         searchValue: this.components[0].label,
         subjectSearch: true,
-        signal: utilsNetwork.controllers.controllerNames.signal,
+        signal: utilsNetwork.controllers.controllerPrimary.signal,
       }
 
       let tempResults = await utilsNetwork.searchComplex(searchPayloadNames)

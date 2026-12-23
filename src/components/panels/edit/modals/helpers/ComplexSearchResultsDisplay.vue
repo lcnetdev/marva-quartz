@@ -1,8 +1,7 @@
 <template>
     <div class="search-results" v-if="searchResults">
         <div v-if="searchResults !== null" style="height: inherit">
-
-            <div v-if="searchResults && searchResults.exact.length > 0" class="subject-section"
+            <div v-if="searchResults && searchResults.exact.length > 0 && searchMode == 'LCSHNAF'" class="subject-section"
                 :class="{ 'scrollable-subjects': preferenceStore.returnValue('--b-edit-complex-scroll-independently') }">
                 <span class="subject-results-heading">Known Label</span>
                 <div v-for="(subject, idx) in searchResults.exact"
@@ -10,18 +9,10 @@
                     @mouseover="setPickPosition((searchResults.names.length - idx) * -1 - 2)"
                     :data-id="((searchResults.names.length - idx) * -1 - 2)" :key="subject.uri"
                     :class="['fake-option', { 'unselected': (pickPostion != (searchResults.names.length - idx) * -1 - 2), 'selected': (pickPostion == (searchResults.names.length - idx) * -1 - 2), 'picked': (pickLookup[(searchResults.names.length - idx) * -1 - 2] && pickLookup[(searchResults.names.length - idx) * -1 - 2].picked) }]">
-                    <template v-if="subject.label == activeComponent.label.replaceAll('‑', '-')">
-                        {{ subject.label }}
-                    </template>
-                    <template v-else>
-                        {{ subject.label }}
-                        <span class="subject-variant">
-                            ((VARIANT))
-                        </span>
-                    </template>
-                    <span v-if="subject.collections && subject.collections.includes('LCNAF')"> [LCNAF]</span>
-                    <span v-if="subject.collections">
-                        {{ this.buildAddtionalInfo(subject.collections) }}
+                    {{ subject.label }}
+                    <span v-if="subject.extra.collections && subject.extra.collections.includes('http://id.loc.gov/authorities/names/collection_LCNAF')"> [LCNAF]</span>
+                    <span v-if="subject.extra.collections">
+                        {{ this.buildAddtionalInfo(subject.extra.collections) }}
                     </span>
                     <div class="may-sub-container" style="display: inline;">
                         <AuthTypeIcon
@@ -98,6 +89,8 @@
                 @emitLoadContext="loadContext"
                 :searchMode="searchMode"
                 :currSel="currentSelection"
+                :nafSearchType="nafType"
+                @nafSearch="nafSearch"
             />
         </div>
     </div>
@@ -169,6 +162,35 @@ export default {
     },
 
     methods: {
+        buildAddtionalInfo: function (collections) {
+            if (collections) {
+                let out = []
+                if (collections.includes("http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings") || collections.includes("http://id.loc.gov/authorities/subjects/collection_NamesAuthorizedHeadings")) {
+                    out.push(" (Auth Hd)")
+                } else if (collections.includes("http://id.loc.gov/authorities/subjects/collection_GenreFormSubdivisions")) {
+                    out.push(" (GnFrm)")
+                } else if (collections.includes("http://id.loc.gov/authorities/subjects/collection_GeographicSubdivisions")) {
+                    out.push(" (GeoSubDiv)")
+                } else if (collections.includes("http://id.loc.gov/authorities/subjects/collection_LCSH_Childrens")) {
+                    out.push(" (ChldSubj)")
+                } else if (collections.includes("http://id.loc.gov/authorities/subjects/collection_Subdivisions")) {
+                    out.push(" (SubDiv)")
+                }
+
+                // favor SubDiv over GnFrm
+                if (out.includes("(GnFrm)") && collections.includes("http://id.loc.gov/authorities/subjects/collection_Subdivisions")) {
+                    out = [" (SubDiv)"]
+                }
+
+                // if (collections.includes("LCNAF")){
+                //     out.push("[LCNAF]")
+                // }
+
+                return out.join(" ")
+            } else {
+                return " "
+            }
+        },
         selectContext: function(idx){
             this.$emit('selectContext', idx)
         },

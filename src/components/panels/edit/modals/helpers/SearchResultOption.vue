@@ -12,6 +12,11 @@
             <button @click="setNafSearch('all')" :class="[{ 'active': (nafSearch === 'all') }]">all</button>
             <button @click="setNafSearch('keyword')" :class="[{ 'active': (nafSearch === 'keyword') }]">keyword</button>
         </span>
+        <span id="search-in-holder" v-if="['ENTITIES'].includes(searchMode)">
+            &nbsp;
+            <button @click="setNafSearch('subject')" :class="[{ 'active': (nafSearch === 'subject' ) }]">LCSH</button>
+            <button @click="setNafSearch('cyac')" :class="[{ 'active': ( ['cyac', 'child'].includes(nafSearch) ) }]">CYAC</button>
+        </span>
         <div v-for="(value, ix) in searchResults[searchType]" @click="$emit('selectContext', calculateIndex(ix))"
             @mouseover="setPickPosition(calculateIndex(ix))" :data-id="calculateIndex(ix)" :key="value.uri"
             :class="['fake-option', {'not-usable': !checkIsUsable(value), 'unselected': (currSel != calculateIndex(ix)), 'selected': (currSel == calculateIndex(ix)), 'picked': (pickLookup[calculateIndex(ix)] && pickLookup[calculateIndex(ix)].picked) }]">
@@ -47,12 +52,9 @@
 
 import { usePreferenceStore } from '@/stores/preference'
 import { useProfileStore } from '@/stores/profile'
-import { useConfigStore } from '@/stores/config'
 import { mapStores, mapState, mapWritableState } from 'pinia'
-import short from 'short-uuid'
 
 import AuthTypeIcon from "@/components/panels/edit/fields/helpers/AuthTypeIcon.vue";
-import utilsNetwork from '@/lib/utils_network';
 
 
 export default {
@@ -85,6 +87,8 @@ export default {
                 'geo': 'NAF Geographic',
                 'all': 'NAF All',
                 'keyword': 'keyword',
+                'subject': 'subject',
+                'cyac': 'cyac'
             }
         }
     },
@@ -99,7 +103,6 @@ export default {
     methods: {
         setNafSearch: function(searchType){
             this.nafSearch = searchType
-
             this.$emit('nafSearch', this.searchMap[searchType])
         },
 
@@ -223,6 +226,9 @@ export default {
                 'NAF Geographic': 'geo',
                 'NAF All': 'all',
                 'keyword': 'keyword',
+                'subject': 'subject',
+                'child': 'cyac',
+                'cyac': 'cyac',
             }
 
         this.nafSearch = map[this.nafSearchType]

@@ -9461,7 +9461,7 @@ export const useProfileStore = defineStore('profile', {
                     url: ['https://preprod-8080.id.loc.gov/authorities/subject/label/' + flipped],
                     searchValue: flipped,
                     subjectSearch: true,
-                    signal: utilsNetwork.controllers.exactName.signal,
+                    signal: utilsNetwork.controllers.controllerPrimary.signal,
                 }
 
                 let results = await utilsNetwork.searchExact(exactPayloadName)
@@ -9516,12 +9516,10 @@ export const useProfileStore = defineStore('profile', {
         const recordCopy = JSON.parse(JSON.stringify(this.activeProfile))
 
         let xml = await utilsExport.buildXML(recordCopy)
-        console.info("xml: ", xml)
         let saved = false
         if (!this.isTestEnv()){  //Don't try to save if in test env
             saved = await utilsNetwork.saveRecord(xml.xlmStringBasic, recordCopy.eId, true) // update this to swap save destination
         }
-        console.info("saved: ", saved)
     },
 
     /**
@@ -9538,7 +9536,6 @@ export const useProfileStore = defineStore('profile', {
         } else {
             // in workflows
             recordCopy = JSON.parse(JSON.stringify(target))
-            console.info("derive from ", recordCopy)
         }
 
         if (!recordCopy){
@@ -9834,7 +9831,6 @@ export const useProfileStore = defineStore('profile', {
                 saved = await utilsNetwork.saveRecord(xml.xlmStringBasic, recordCopy.eId)
                 newId = recordCopy.eId
             }
-            console.info("recordCopy: ", recordCopy)
             // if there's a target, we're deriving in workflows, what is better to pass on eId (newId) or in-number(newIdent)?
             return newId
         } else { //insert the updated instance into the record

@@ -33,31 +33,24 @@ const utilsNetwork = {
 
     //Controllers to manage searches
     controllers: { // there's got to be a better way
+      "controllerPrimary": new AbortController(),
+      "controllerSecondary": new AbortController(),
+      "controllerMisc": new AbortController(),
+
       "controllerNames": new AbortController(),
       "controllerNamesGeo": new AbortController(),
       "controllerNamesSubdivision": new AbortController(),
       "controllerSubjectsSimple": new AbortController(),
       "controllerSubjectsSimpleComplex": new AbortController(),
       "controllerPayloadSubjectsSimpleSubdivision": new AbortController(),
-      "controllerPayloadSubjectsComplexSubdivision": new AbortController(),
-      "controllerSubjectsComplexPart": new AbortController(),
-      "controllerSubjectsComplexSearchVal": new AbortController(),
-      "controllerSubjectsComplex": new AbortController(),
       "controllerHierarchicalGeographic": new AbortController(),
-      "controllerWorksAnchored": new AbortController(),
-      "controllerWorksKeyword": new AbortController(),
       "controllerHubsAnchored": new AbortController(),
       "controllerHubsKeyword": new AbortController(),
-      "controllerTemporal": new AbortController(),
-      "controllerGenre": new AbortController(),
       "controllerHierarchicalGeographicLCSH": new AbortController(),
-      "controllerGeographicLCSH": new AbortController(),
-      "controllerGeographicLCNAF": new AbortController(),
       "controllerCyak": new AbortController(),
       "exactName": new AbortController(),
       "exactSubject": new AbortController(),
       "lccnSearchController": new AbortController(),
-      "controllerEntities": new AbortController(),
     },
     subjectSearchActive: false,
 
@@ -273,7 +266,6 @@ const utilsNetwork = {
      * @return {object|string} - returns the JSON object parsed into JS Object or the text body of the response depending if it is json or not
      */
     fetchExactLookup: async function(url, signal=null){
-
       // can't use firewall servers on bibframe.org
       if (useConfigStore().returnUrls.publicEndpoints == true || usePreferenceStore().catInitals == 'mattdev'){
         url = url.replace(/https:\/\/preprod[-0-9]*\.id/i,'https://id')
@@ -288,10 +280,10 @@ const utilsNetwork = {
         let id = response.headers.get("x-uri").split("/").at(-1)
         let payload = {
             processor: 'lcAuthorities',
-            url: ["https://id.loc.gov/suggest2/?q="+id + "&memberOf=-http://id.loc.gov/entities/subjects/collection_SubjectEntities"],
+            url: ["https://id.loc.gov/suggest2/?q="+id + "&memberOf=-http://id.loc.gov/entities/subjects/collection_SubjectEntities&memberOf=-http://id.loc.gov/entities/subjects/ChildrensSubjectEntities"],
             searchValue: id,
             subjectSearch: true,
-            signal: this.controllers.exactSubject.signal,
+            signal: this.controllers.controllerPrimary.signal,
         }
         results = await this.searchComplex(payload)
       } catch(err){
@@ -1799,14 +1791,7 @@ const utilsNetwork = {
           processor: 'lcAuthorities',
           url: [subjectUrlTemporal],
           searchValue: searchVal,
-          signal: this.controllers.controllerTemporal.signal
-        }
-
-        let searchPayloadGenre = {
-          processor: 'lcAuthorities',
-          url: [subjectUrlGenre],
-          searchValue: searchVal,
-          signal: this.controllers.controllerGenre.signal
+          signal: this.controllers.controllerSubjectsSimple.signal
         }
 
         let searchPayloadGeographicSubdivision = {
@@ -1833,21 +1818,15 @@ const utilsNetwork = {
           processor: 'lcAuthorities',
           url: [subjectUrlGeographicLCSH],
           searchValue: searchVal,
-          signal: this.controllers.controllerGeographicLCSH.signal
+          signal: this.controllers.controllerSubjectsSimple.signal
         }
         let searchPayloadGeographicLCNAF = {
           processor: 'lcAuthorities',
           url: [subjectUrlGeographicLCNAF],
           searchValue: searchVal,
-          signal: this.controllers.controllerGeographicLCNAF.signal
+          signal: this.controllers.controllerNames.signal
         }
 
-        // let searchPayloadWorksAnchored = {
-        //   processor: 'lcAuthorities',
-        //   url: [worksUrlAnchored],
-        //   searchValue: searchVal,
-        //   signal: this.controllers.controllerWorksAnchored.signal
-        // }
         let searchPayloadHubsAnchored = {
           processor: 'lcAuthorities',
           url: [hubsUrlAnchored],
@@ -2506,25 +2485,49 @@ const utilsNetwork = {
 
 
     /**
+     *
+     */
+    buildPayload: function(url, searchVal, subjectsearch, subdivision, controller=false){
+      if (!controller){
+        controller = this.controllers.controllerPrimary
+      }
+
+      controller.active = true
+      let payload = {
+        processor: 'lcAuthorities',
+        url: [url],
+        searchValue: searchVal,
+        subjectSearch: subjectsearch,
+        subdivision: subdivision,
+        signal: controller.signal, // this only really comes into play when a search takes a long time
+      }
+
+      return payload
+    },
+
+    /**
     *
     * @async
     * @param {string} searchVal - the value to search lcsh for
     * @param {string} complexVal - The orginal full string
     * @param {string} mode - the search mode LCSHNAF GEO WORKS HUBS
     * @param {string} nameSearch - what kind of name search to do
+    * @param {string} extraSearchType - for entity search if it's LCSH or CYAC
     * @return {} -
     */
-    subjectSearch: async function(searchVal, complexVal, complexSub, mode){
+    subjectSearch: async function(searchVal, complexVal, complexSub, mode, extraSearchType){
       // subjectSearch: async function(searchVal, complexVal, mode){
       //encode the URLs
       searchVal = encodeURIComponent(searchVal)
       complexVal = encodeURIComponent(complexVal)
-      // complexSub = encodeURIComponent(complexSub)
 
       if (this.subjectSearchActive){
         for (let controller in this.controllers){
-          this.controllers[controller].abort()
-          this.controllers[controller] = new AbortController()
+          if (this.controllers[controller].active){
+            this.controllers[controller].abort()
+            this.controllers[controller] = new AbortController()
+            this.controllers[controller].active = false
+          }
         }
       }
 
@@ -2535,45 +2538,51 @@ const utilsNetwork = {
 
 
       this.subjectSearchActive = true
-      let namesUrl = useConfigStore().lookupConfig['http://preprod.id.loc.gov/authorities/names'].modes[0]['NAF Auth Names'].url.replace('<QUERY>',searchVal).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&keepdiacritics=true&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings&memberOf=-http://id.loc.gov/authorities/names/collection_FRBRExpression'
-      let namesGeoUrl = useConfigStore().lookupConfig['http://preprod.id.loc.gov/authorities/names'].modes[0]['NAF Geographic'].url.replace('<QUERY>',searchVal).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings&rdftype=Geographic&keepdiacritics=true'
-      let namesUrlSubdivision = useConfigStore().lookupConfig['http://preprod.id.loc.gov/authorities/names'].modes[0]['NAF All'].url.replace('<QUERY>',searchVal).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&keepdiacritics=true&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions'
+      const nameUrls = useConfigStore().lookupConfig['http://preprod.id.loc.gov/authorities/names'].modes[0]
+      let namesUrl = nameUrls['NAF Auth Names'].url.replace('<QUERY>',searchVal).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&keepdiacritics=true&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings&memberOf=-http://id.loc.gov/authorities/names/collection_FRBRExpression'
+      let namesGeoUrl = nameUrls['NAF Geographic'].url.replace('<QUERY>',searchVal).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&memberOf=http://id.loc.gov/authorities/names/collection_NamesAuthorizedHeadings&rdftype=Geographic&keepdiacritics=true'
+      let namesUrlSubdivision = nameUrls['NAF All'].url.replace('<QUERY>',searchVal).replace('&count=30','&count='+numResultsNames).replace("<OFFSET>", "1")+'&keepdiacritics=true&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions'
 
-      let subjectUrlComplexSearchVal = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")+'&rdftype=ComplexType'+'&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
-      let subjectUrlComplex = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',complexVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")+'&rdftype=ComplexType'+'&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
-      let subjectUrlSimple = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=SimpleType'+'&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings&memberOf=-http://id.loc.gov/authorities/subjects/collection_GenreFormSubdivisions'
+      const subjectUrls = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url
+      let subjectUrlComplexSearchVal = subjectUrls.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")+'&rdftype=ComplexType'+'&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
+      let subjectUrlComplex = subjectUrls.replace('<QUERY>',complexVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")+'&rdftype=ComplexType'+'&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
+      let subjectUrlSimple = subjectUrls.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=SimpleType'+'&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings&memberOf=-http://id.loc.gov/authorities/subjects/collection_GenreFormSubdivisions'
 
-      let subjectUrlSimpleSubdivison = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',searchVal).replace('&count=25', '&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=SimpleType&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions&memberOf=-http://id.loc.gov/authorities/subjects/collection_GenreFormSubdivisions'
-      let subjectUrlSimpleGeoSubdivison = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=SimpleType&memberOf=http://id.loc.gov/authorities/subjects/collection_GeographicSubdivisions'
-      let subjectUrlTemporal = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")+'&memberOf=http://id.loc.gov/authorities/subjects/collection_TemporalSubdivisions'
-      let subjectUrlGenre = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=GenreForm'
+      let subjectUrlSimpleSubdivison = subjectUrls.replace('<QUERY>',searchVal).replace('&count=25', '&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=SimpleType&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions&memberOf=-http://id.loc.gov/authorities/subjects/collection_GenreFormSubdivisions'
+      let subjectUrlSimpleGeoSubdivison = subjectUrls.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=SimpleType&memberOf=http://id.loc.gov/authorities/subjects/collection_GeographicSubdivisions'
       // To find Complex "Use"s for simple headings
-      let subjectUrlSimpleComplex = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',complexVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=SimpleType'+'&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
+      let subjectUrlSimpleComplex = subjectUrls.replace('<QUERY>',complexVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")+'&rdftype=SimpleType'+'&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
 
-      let subjectUrlComplexSubdivison1 = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['LCSH All'].url.replace('<QUERY>',  encodeURIComponent(complexSub[0])).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")+'&rdftype=ComplexType&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions'
+      let subjectUrlComplexSubdivison1 = subjectUrls.replace('<QUERY>',  encodeURIComponent(complexSub[0])).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")+'&rdftype=ComplexType&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions'
 
-      // let worksUrlKeyword = useConfigStore().lookupConfig['https://preprod-8080.id.loc.gov/resources/works'].modes[0]['Works - Keyword'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")
-      // let worksUrlAnchored = useConfigStore().lookupConfig['https://preprod-8080.id.loc.gov/resources/works'].modes[0]['Works - Left Anchored'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")
+      const hubURLs = useConfigStore().lookupConfig['https://preprod-8080.id.loc.gov/resources/hubs'].modes[0]
+      let hubsUrlKeyword = hubURLs['Hubs - Keyword'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")
+      let hubsUrlAnchored = hubURLs['Hubs - Left Anchored'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")
 
-      let hubsUrlKeyword = useConfigStore().lookupConfig['https://preprod-8080.id.loc.gov/resources/hubs'].modes[0]['Hubs - Keyword'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")
-      let hubsUrlAnchored = useConfigStore().lookupConfig['https://preprod-8080.id.loc.gov/resources/hubs'].modes[0]['Hubs - Left Anchored'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1")
-
-      let childrenSubject = useConfigStore().lookupConfig['http://id.loc.gov/authorities/childrensSubjects'].modes[0]['LCSHAC All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsCyac).replace("<OFFSET>", "1")+'&memberOf=-http://id.loc.gov/authorities/subjects/collection_Subdivisions'
-      let childrenSubjectComplex = useConfigStore().lookupConfig['http://id.loc.gov/authorities/childrensSubjects'].modes[0]['LCSHAC All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsCyac).replace("<OFFSET>", "1")+'&rdftype=ComplexType'
-      let childrenSubjectSubdivision = useConfigStore().lookupConfig['http://id.loc.gov/authorities/childrensSubjects'].modes[0]['LCSHAC All'].url.replace('<QUERY>',searchVal).replace('&count=25','&count=4').replace("<OFFSET>", "1")+'&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions&memberOf=-http://id.loc.gov/authorities/subjects/collection_GenreFormSubdivisions'
+      const cyacURLs = useConfigStore().lookupConfig['http://id.loc.gov/authorities/childrensSubjects'].modes[0]['LCSHAC All'].url
+      let childrenSubject = cyacURLs.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsCyac).replace("<OFFSET>", "1")+'&memberOf=-http://id.loc.gov/authorities/subjects/collection_Subdivisions'
+      let childrenSubjectComplex = cyacURLs.replace('<QUERY>',searchVal).replace('&count=25','&count='+numResultsCyac).replace("<OFFSET>", "1")+'&rdftype=ComplexType'
+      let childrenSubjectSubdivision = cyacURLs.replace('<QUERY>',searchVal).replace('&count=25','&count=4').replace("<OFFSET>", "1")+'&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions&memberOf=-http://id.loc.gov/authorities/subjects/collection_GenreFormSubdivisions'
 
       let searchValHierarchicalGeographic = searchVal.replaceAll('‑','-') //.split(' ').join('--')
+      let geoUrls = useConfigStore().lookupConfig['HierarchicalGeographic'].modes[0]
+      let subjectUrlHierarchicalGeographic = geoUrls['All'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")
+      let subjectGeoCombined = geoUrls['GEO Combined'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsNames).replace("<OFFSET>", "1") + "&memberOf=http://id.loc.gov/authorities/subjects/collection_Subdivisions"
 
-      let subjectUrlHierarchicalGeographic = useConfigStore().lookupConfig['HierarchicalGeographic'].modes[0]['All'].url.replace('<QUERY>',searchValHierarchicalGeographic).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1")
 
       const exactUri = 'https://preprod-8080.id.loc.gov/authorities/<SCHEME>/label/' + searchVal
       let exactName = exactUri.replace('<SCHEME>', 'names')
       let exactSubject = exactUri.replace('<SCHEME>', 'subjects')
-      //children's subjects is supported by known-label lookup?
 
-      let subjectEntitiesUrl = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['ENTITIES'].url.replace('<QUERY>',searchVal).replace('&count=25','&count=50').replace("<OFFSET>", "1")
-      let subjectEntitiesSimpleSupplementUrl= useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['ENTITIES'].url.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=SimpleType&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
-      let subjectEntitiesComplexSupplementUrl= useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['ENTITIES'].url.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=ComplexType&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
+      const conceptURLs = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['ENTITIES'].url
+      let subjectEntitiesUrl = conceptURLs.replace('<QUERY>',searchVal).replace('&count=25','&count=50').replace("<OFFSET>", "1")
+      let subjectEntitiesSimpleSupplementUrl= conceptURLs.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=SimpleType&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
+      let subjectEntitiesComplexSupplementUrl= conceptURLs.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=ComplexType&memberOf=http://id.loc.gov/authorities/subjects/collection_LCSHAuthorizedHeadings'
+
+      const cyacConceptUrls = useConfigStore().lookupConfig['http://id.loc.gov/authorities/subjects'].modes[0]['ENTITIES-CYAC'].url
+      let cyacEntitiesUrl = cyacConceptUrls.replace('<QUERY>',searchVal).replace('&count=25','&count=50').replace("<OFFSET>", "1")
+      let cyacEntitiesSimpleSupplementUrl = cyacConceptUrls.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsSimple).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=SimpleType'
+      let cyacEntitiesComplexSupplementUrl = cyacConceptUrls.replace('<QUERY>', searchVal).replace('&count=25','&count='+numResultsComplex).replace("<OFFSET>", "1").replace("/entities/", "/authorities/") + '&rdftype=ComplexType'
 
       if (mode == 'GEO'){
         subjectUrlHierarchicalGeographic = subjectUrlHierarchicalGeographic.replace('&count=4','&count=12').replace("<OFFSET>", "1")
@@ -2582,240 +2591,107 @@ const utilsNetwork = {
       searchVal = decodeURIComponent(searchVal)
       complexVal = decodeURIComponent(complexVal)
 
-      let exactPayloadName = {
-        processor: 'lcAuthorities',
-        url: [exactName],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.exactName.signal,
-      }
+      // let searchPayloadNames = this.buildPayload(namesUrl, searchVal, true, false, this.controllers.controllerNames.signal)
+      // let searchPayloadNamesGeo = this.buildPayload(namesGeoUrl, searchVal, true, false, this.controllers.controllerNamesGeo.signal)
+      // let searchPayloadNamesSubdivision = this.buildPayload(namesUrlSubdivision, searchVal, true, true, this.controllers.controllerNamesSubdivision.signal)
+      // let searchPayloadSubjectsSimple = this.buildPayload(subjectUrlSimple, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadSubjectsSimpleSubdivision = this.buildPayload(subjectUrlSimpleSubdivison, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+      // let searchPayloadHierarchicalGeographic = this.buildPayload(subjectUrlHierarchicalGeographic, searchVal, true, false, this.controllers.controllerHierarchicalGeographic.signal)
+      // let searchPayloadSubjectsSimpleComplex = this.buildPayload(subjectUrlSimpleComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let searchPayloadSubjectsSimpleGeoSubdivision = this.buildPayload(subjectUrlSimpleGeoSubdivison, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+      // let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+      // let searchPayloadChildrenSubjects = this.buildPayload(childrenSubject, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadChildrenSubjectsComplex = this.buildPayload(childrenSubjectComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let searchPayloadChildrenSubjectsSubdivision = this.buildPayload(childrenSubjectSubdivision, searchVal, true, true, this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal)
+      // let searchPayloadHubsAnchored = this.buildPayload(hubsUrlAnchored, searchVal, true, false, this.controllers.controllerHubsAnchored.signal)
+      // let searchPayloadHubsKeyword = this.buildPayload(hubsUrlKeyword, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
+      // let searchPayloadEntities = this.buildPayload(subjectEntitiesUrl, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadEntitiesSimpleSupplement = this.buildPayload(subjectEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
+      // let searchPayloadEntitiesComplexSupplement = this.buildPayload(subjectEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let searchPayloadCyacEntities = this.buildPayload(cyacEntitiesUrl, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadCyacEntitiesSimpleSupplement = this.buildPayload(cyacEntitiesSimpleSupplementUrl, searchVal, true, false, this.controllers.controllerHubsKeyword.signal)
+      // let searchPayloadCyacEntitiesComplexSupplement = this.buildPayload(cyacEntitiesComplexSupplementUrl, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let searchPayloadSubjectsComplexSearchVal = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSubjectsSimple.signal)
+      // let searchPayloadSubjectsComplex = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSubjectsSimpleComplex.signal)
+      // let exactPayloadName = this.buildPayload(exactName, searchVal, true, false, this.controllers.exactName.signal)
+      // let exactPayloadSubject = this.buildPayload(exactSubject, searchVal, true, false, this.controllers.exactSubject.signal)
 
-      let exactPayloadSubject = {
-        processor: 'lcAuthorities',
-        url: [exactSubject],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.exactSubject.signal,
-      }
-
-      let searchPayloadNames = {
-        processor: 'lcAuthorities',
-        url: [namesUrl],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerNames.signal,
-      }
-      let searchPayloadNamesGeo = {
-        processor: 'lcAuthorities',
-        url: [namesGeoUrl],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerNamesGeo.signal,
-      }
-      let searchPayloadNamesSubdivision = {
-        processor: 'lcAuthorities',
-        url: [namesUrlSubdivision],
-        searchValue: searchVal,
-        subjectSearch: true,
-        subdivision: true,
-        signal: this.controllers.controllerNamesSubdivision.signal,
-      }
-
-      let searchPayloadSubjectsSimple = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlSimple],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerSubjectsSimple.signal,
-      }
-
-
-      let searchPayloadSubjectsSimpleComplex = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlSimpleComplex],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerSubjectsSimpleComplex.signal,
-      }
-
-      let searchPayloadSubjectsSimpleSubdivision = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlSimpleSubdivison],
-        searchValue: searchVal,
-        subjectSearch: true,
-        subdivision: true,
-        signal: this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal,
-      }
-
-
-      let searchPayloadSubjectsSimpleGeoSubdivision = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlSimpleGeoSubdivison],
-        searchValue: searchVal,
-        subjectSearch: true,
-        subdivision: true,
-        signal: this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal,
-      }
-
-      let searchPayloadSubjectsComplexSubdivision1 = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlComplexSubdivison1],
-        searchValue: complexSub[0],
-        subjectSearch: true,
-        subdivision: true,
-        signal: this.controllers.controllerPayloadSubjectsComplexSubdivision.signal,
-      }
-
-      let searchPayloadTemporal = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlTemporal],
-        searchValue: searchVal
-      }
-      let searchPayloadGenre = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlGenre],
-        searchValue: searchVal
-      }
-
-      let searchPayloadSubjectsComplexSearchVal = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlComplexSearchVal],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerSubjectsComplexSearchVal.signal,
-      }
-
-      let searchPayloadSubjectsComplex = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlComplex],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerSubjectsComplex.signal,
-      }
-
-      let searchPayloadChildrenSubjects = {
-        processor: 'lcAuthorities',
-        url: [childrenSubject],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerSubjectsSimple.signal,
-      }
-      let searchPayloadChildrenSubjectsComplex = {
-        processor: 'lcAuthorities',
-        url: [childrenSubjectComplex],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerSubjectsComplex.signal,
-      }
-      let searchPayloadChildrenSubjectsSubdivision = {
-        processor: 'lcAuthorities',
-        url: [childrenSubjectSubdivision],
-        searchValue: searchVal,
-        subjectSearch: true,
-        subdivision: true,
-        signal: this.controllers.controllerPayloadSubjectsSimpleSubdivision.signal,
-      }
-
-
-      let searchPayloadHierarchicalGeographic = {
-        processor: 'lcAuthorities',
-        url: [subjectUrlHierarchicalGeographic],
-        searchValue: searchValHierarchicalGeographic,
-        subjectSearch: true,
-        signal: this.controllers.controllerHierarchicalGeographic.signal,
-      }
-
-      // let searchPayloadWorksAnchored = {
+      // {
       //   processor: 'lcAuthorities',
-      //   url: [worksUrlAnchored],
-      //   searchValue: searchVal,
-      //   subjectSearch: true,
-      //   signal: this.controllers.controllerWorksAnchored.signal,
-      // }
-      // let searchPayloadWorksKeyword = {
-      //   processor: 'lcAuthorities',
-      //   url: [worksUrlKeyword],
-      //   searchValue: searchVal,
-      //   subjectSearch: true,
-      //   signal: this.controllers.controllerWorksKeyword.signal,
+      //  url: [url],
+      //  searchValue: searchVal,
+      //  subjectSearch: subjectsearch,
+      //  subdivision: subdivision,
+      //  signal: signal,
       // }
 
-      let searchPayloadHubsAnchored = {
-        processor: 'lcAuthorities',
-        url: [hubsUrlAnchored],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerHubsAnchored.signal,
-      }
+      // Exact Match
+      let exactPayloadName    = this.buildPayload(exactName, searchVal, true, false)
+      let exactPayloadSubject = this.buildPayload(exactSubject, searchVal, true, false)
 
-      let searchPayloadHubsKeyword = {
-        processor: 'lcAuthorities',
-        url: [hubsUrlKeyword],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerHubsKeyword.signal,
-      }
+      // LCSHNAF
+      let searchPayloadNames                       = this.buildPayload(namesUrl, searchVal, true, false)
+      let searchPayloadNamesGeo                    = this.buildPayload(namesGeoUrl, searchVal, true, false)
+      let searchPayloadNamesSubdivision            = this.buildPayload(namesUrlSubdivision, searchVal, true, true)
+      let searchPayloadSubjectsSimple              = this.buildPayload(subjectUrlSimple, searchVal, true, false)
+      let searchPayloadSubjectsSimpleSubdivision   = this.buildPayload(subjectUrlSimpleSubdivison, searchVal, true, true)
+      let searchPayloadHierarchicalGeographic      = this.buildPayload(subjectUrlHierarchicalGeographic, searchVal, true, false)
+      let searchPayloadSubjectsSimpleComplex       = this.buildPayload(subjectUrlSimpleComplex, searchVal, true, false)
+      let searchPayloadSubjectsComplexSearchVal    = this.buildPayload(subjectUrlComplexSearchVal, searchVal, true, false, this.controllers.controllerSecondary)
+      let searchPayloadSubjectsComplex             = this.buildPayload(subjectUrlComplex, searchVal, true, false, this.controllers.controllerSecondary)
+      let searchPayloadSubjectsComplexSubdivision1 = this.buildPayload(subjectUrlComplexSubdivison1, searchVal, true, true, this.controllers.controllerMisc)
 
-      let searchPayloadEntities = {
-        processor: 'lcAuthorities',
-        url: [subjectEntitiesUrl],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerEntities.signal,
-      }
+      // CYAC
+      let searchPayloadChildrenSubjects            = this.buildPayload(childrenSubject, searchVal, true, false)
+      let searchPayloadChildrenSubjectsComplex     = this.buildPayload(childrenSubjectComplex, searchVal, true, false)
+      let searchPayloadChildrenSubjectsSubdivision = this.buildPayload(childrenSubjectSubdivision, searchVal, true, true)
 
-      let searchPayloadEntitiesSimpleSupplement = {
-        processor: 'lcAuthorities',
-        url: [subjectEntitiesSimpleSupplementUrl],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerHubsKeyword.signal,
-      }
-      let searchPayloadEntitiesComplexSupplement = {
-        processor: 'lcAuthorities',
-        url: [subjectEntitiesComplexSupplementUrl],
-        searchValue: searchVal,
-        subjectSearch: true,
-        signal: this.controllers.controllerSubjectsComplex.signal,
-      }
+      // GEO
+      let searchPayloadSubjectsSimpleGeoSubdivision = this.buildPayload(subjectUrlSimpleGeoSubdivison, searchVal, true, true)
+      let searchPayloadGeoCombined = this.buildPayload(subjectGeoCombined, searchVal, true, true)
+
+      // Hubs
+      let searchPayloadHubsAnchored = this.buildPayload(hubsUrlAnchored, searchVal, true, false)
+      let searchPayloadHubsKeyword  = this.buildPayload(hubsUrlKeyword, searchVal, true, false)
+
+      // Entities
+      let searchPayloadEntities                       = this.buildPayload(subjectEntitiesUrl, searchVal, true, false)
+      let searchPayloadEntitiesSimpleSupplement       = this.buildPayload(subjectEntitiesSimpleSupplementUrl, searchVal, true, false)
+      let searchPayloadEntitiesComplexSupplement      = this.buildPayload(subjectEntitiesComplexSupplementUrl, searchVal, true, false)
+      let searchPayloadCyacEntities                   = this.buildPayload(cyacEntitiesUrl, searchVal, true, false)
+      let searchPayloadCyacEntitiesSimpleSupplement   = this.buildPayload(cyacEntitiesSimpleSupplementUrl, searchVal, true, false)
+      let searchPayloadCyacEntitiesComplexSupplement  = this.buildPayload(cyacEntitiesComplexSupplementUrl, searchVal, true, false)
 
 
 
       let resultsNames =[]
       let resultsNamesGeo =[]
       let resultsNamesSubdivision =[]
-
       let resultsSubjectsSimple=[]
       let resultsSubjectsSimpleComplex=[]
       let resultsPayloadSubjectsSimpleSubdivision=[]
       let resultsSubjectsComplexSubdivision1=[]
       let resultsSubjectsComplex=[]
       let resultsSubjectsComplexSearchVal=[]
-      let resultsSubjectsComplexPart=[]
       let resultsHierarchicalGeographic=[]
-      let resultsWorksAnchored=[]
-      let resultsWorksKeyword=[]
       let resultsHubsAnchored=[]
       let resultsHubsKeyword=[]
-
       let resultsChildrenSubjects = []
       let resultsChildrenSubjectsComplex = []
       let resultsChildrenSubjectsSubdivisions = []
-
       let resultsExactName = []
       let resultsExactSubject = []
 
       let resultsEntities = []
       let resultsEntitiesSimpleSupplement = []
       let resultsEntitiesComplexSupplement = []
-
-      // this.searchExact(exactPayloadName),
-      // this.searchExact(exactPayloadSubject),
-      // resultsExactName, resultsExactSubject,
-
+      let resultsEntitiesCyac = []
+      let resultsEntitiesCyacSimpleSupplement = []
+      let resultsEntitiesCyacComplexSupplement = []
+      let resultsGeoCombined = []
 
       if (mode == "LCSHNAF"){
-        [resultsNames, resultsNamesGeo, resultsNamesSubdivision, resultsSubjectsSimple, resultsPayloadSubjectsSimpleSubdivision, resultsHierarchicalGeographic, resultsSubjectsSimpleComplex] = await Promise.all([
+        [resultsNames, resultsNamesGeo, resultsNamesSubdivision, resultsSubjectsSimple, resultsPayloadSubjectsSimpleSubdivision, resultsHierarchicalGeographic, resultsSubjectsSimpleComplex, resultsExactName, resultsExactSubject] = await Promise.all([
             this.searchComplex(searchPayloadNames),
             this.searchComplex(searchPayloadNamesGeo),
             this.searchComplex(searchPayloadNamesSubdivision),
@@ -2823,6 +2699,8 @@ const utilsNetwork = {
             this.searchComplex(searchPayloadSubjectsSimpleSubdivision),
             this.searchComplex(searchPayloadHierarchicalGeographic),
             this.searchComplex(searchPayloadSubjectsSimpleComplex),
+            this.searchExact(exactPayloadName),
+            this.searchExact(exactPayloadSubject),
         ]);
 
         // break out the complex searches because they can take a while and slow down all results
@@ -2854,18 +2732,13 @@ const utilsNetwork = {
         ]);
 
       }else if (mode == "GEO"){
-        [resultsHierarchicalGeographic, resultsPayloadSubjectsSimpleSubdivision, resultsNamesSubdivision] = await Promise.all([
+        // [resultsHierarchicalGeographic, resultsPayloadSubjectsSimpleSubdivision, resultsNamesSubdivision] = await Promise.all([
+        [resultsGeoCombined, resultsHierarchicalGeographic] = await Promise.all([
+            this.searchComplex(searchPayloadGeoCombined),
             this.searchComplex(searchPayloadHierarchicalGeographic),
-            this.searchComplex(searchPayloadSubjectsSimpleGeoSubdivision),
-            this.searchComplex(searchPayloadNamesSubdivision),
+            // this.searchComplex(searchPayloadSubjectsSimpleGeoSubdivision),
+            // this.searchComplex(searchPayloadNamesSubdivision),
         ]);
-
-      // }else if (mode == "WORKS"){
-
-      //   [resultsWorksAnchored,resultsWorksKeyword ] = await Promise.all([
-      //       this.searchComplex(searchPayloadWorksAnchored),
-      //       this.searchComplex(searchPayloadWorksKeyword)
-      //   ]);
 
       }else if (mode == "HUBS"){
 
@@ -2875,60 +2748,56 @@ const utilsNetwork = {
         ]);
 
       } else if (mode == "ENTITIES"){
-        [resultsEntities, resultsEntitiesSimpleSupplement, resultsEntitiesComplexSupplement] = await Promise.all([
-            this.searchComplex(searchPayloadEntities),
-            this.searchComplex(searchPayloadEntitiesSimpleSupplement),
-            this.searchComplex(searchPayloadEntitiesComplexSupplement),
-        ]);
+        // if CYAC change
+        if (['child', 'cyac'].includes(extraSearchType)){
+          [resultsEntitiesCyac, resultsEntitiesCyacSimpleSupplement, resultsEntitiesCyacComplexSupplement] = await Promise.all([
+            this.searchComplex(searchPayloadCyacEntities),
+            this.searchComplex(searchPayloadCyacEntitiesSimpleSupplement),
+            this.searchComplex(searchPayloadCyacEntitiesComplexSupplement)
+          ])
+        } else {
+          [resultsEntities, resultsEntitiesSimpleSupplement, resultsEntitiesComplexSupplement] = await Promise.all([
+              this.searchComplex(searchPayloadEntities),
+              this.searchComplex(searchPayloadEntitiesSimpleSupplement),
+              this.searchComplex(searchPayloadEntitiesComplexSupplement),
+          ]);
+        }
       }
 
-      // drop the litearl value from names and complex
-      if (resultsNames.length>0){
-        resultsNames.pop()
-      }
-      if (resultsNamesGeo.length > 0){
-        resultsNamesGeo.pop()
-      }
       resultsNamesSubdivision = resultsNamesSubdivision.filter((r) => {return (!r.literal)})
-      if (resultsSubjectsComplex.length>0){
-        resultsSubjectsComplex.pop()
-      }
-      if (resultsSubjectsComplexSearchVal.length>0){
-        resultsSubjectsComplexSearchVal.pop()
-      }
-
-
-      if (resultsChildrenSubjectsComplex.length>0){
-        resultsChildrenSubjectsComplex.pop()
-      }
-      if (resultsSubjectsComplexSubdivision1 && resultsSubjectsComplexSubdivision1.length>0){
-        resultsSubjectsComplexSubdivision1.pop()
-      }
-
-      if (resultsSubjectsSimple.length>0){
-        resultsSubjectsSimple.push(resultsSubjectsSimple.pop())
-        // resultsSubjectsSimple.reverse()
-      }
       resultsSubjectsSimpleComplex = resultsSubjectsSimpleComplex.filter((r) => {return (!r.literal)})
-      if (resultsSubjectsSimpleComplex.length>0){
-        resultsSubjectsSimpleComplex.push(resultsSubjectsSimpleComplex.pop())
+
+      let resultList = [
+        resultsNames,
+        resultsNamesGeo,
+        // resultsSubjectsSimple,
+        // resultsSubjectsSimpleComplex,
+        // resultsPayloadSubjectsSimpleSubdivision,
+        resultsSubjectsComplexSubdivision1,
+        resultsSubjectsComplex,
+        resultsSubjectsComplexSearchVal,
+        resultsGeoCombined,
+        resultsHierarchicalGeographic,
+        resultsHubsAnchored,
+        resultsHubsKeyword,
+        // resultsChildrenSubjects,
+        resultsChildrenSubjectsComplex ,
+        resultsChildrenSubjectsSubdivisions ,
+        resultsExactName ,
+        resultsExactSubject,
+        resultsEntities ,
+        resultsEntitiesSimpleSupplement ,
+        resultsEntitiesComplexSupplement ,
+        resultsEntitiesCyac ,
+        resultsEntitiesCyacSimpleSupplement ,
+        resultsEntitiesCyacComplexSupplement ,
+      ]
+      // drop literal values
+      for (let result of resultList){
+        if (result && result.length > 0){
+          result.pop()
+        }
       }
-
-      if (resultsEntities.length>0){
-        resultsEntities.push(resultsEntities.pop())
-      }
-      if (resultsEntitiesSimpleSupplement.length>0){
-        resultsEntitiesSimpleSupplement.push(resultsEntitiesSimpleSupplement.pop())
-      }
-      if (resultsEntitiesComplexSupplement.length>0){
-        resultsEntitiesComplexSupplement.push(resultsEntitiesComplexSupplement.pop())
-      }
-
-
-      // resultsSubjectsComplex.reverse()
-
-
-      // don't do literals
 
       let newresultsHierarchicalGeographic = []
       for (let x of resultsHierarchicalGeographic){
@@ -2936,24 +2805,9 @@ const utilsNetwork = {
           newresultsHierarchicalGeographic.push(x)
         }
       }
-
       resultsHierarchicalGeographic = newresultsHierarchicalGeographic
-      // resultsHierarchicalGeographic = [{
-      //     "label": "Ohio--Cleveland",
-      //     "suggestLabel": "Ohio--Cleveland",
-      //     "uri": "http://id.loc.gov/authorities/names/n79086863",
-      //     "literal": false,
-      //     "extra": "",
-      //     "labelOrginal": "Ohio--Cleveland",
-      //     "picked": false
-      // }]
 
 
-      // if (mode == "WORKS"){
-      //   // over write the subjects if we are doing a work search
-      //   resultsSubjectsSimple = resultsWorksAnchored
-      //   resultsSubjectsComplex = resultsWorksKeyword
-      // }
       if (mode == "HUBS"){
         // over write the subjects if we are doing a work search
         resultsSubjectsSimple = resultsHubsAnchored
@@ -2981,21 +2835,26 @@ const utilsNetwork = {
       let exact = []
 
       // Limit the exact results based on position in the heading. If pos >=1, the term needs to be a Subdivision
-      if (pos >= 1){
-        let isSubdivisionSubject = resultsExactSubject.length > 0 ? resultsExactSubject.map((term) => term.collections)[0].some(c => {return c == 'Subdivisions'}) : false
-        let isSubdivisionName = resultsExactName.length > 0 ? resultsExactName.map((term) => term.collections)[0].some(c => {return c == 'Subdivisions'}) : false
-
-        if (isSubdivisionName){
-          exact = exact.concat(resultsExactName)
+      for (let sub of resultsExactSubject){
+        let collections = sub.collections
+        let isSubd = collections.map(c => c.includes("Subdivisions")).some(v => v == true)
+        if (pos == 0 && !isSubd){
+          exact.push(sub)
+        } else if (pos != 0 && isSubd){
+          exact.push(sub)
         }
-        if (isSubdivisionSubject){
-          exact = exact.concat(resultsExactSubject)
+      }
+      for (let sub of resultsExactName){
+        let collections = sub.collections
+        let isSubd = collections.map(c => c.includes("Subdivisions")).some(v => v == true)
+        if (pos == 0 && !isSubd){
+          exact.push(sub)
+        } else if (pos != 0 && isSubd){
+          exact.push(sub)
         }
       }
 
       if (pos == 0){
-        exact = exact.concat(resultsExactName)
-        exact = exact.concat(resultsExactSubject)
         resultsSubjectsComplex = resultsSubjectsComplex.concat(resultsSubjectsComplexSearchVal.filter((item) => !resultsSubjectsComplex.some((o) => o.label == item.label))) //dedupe
       }
 
@@ -3013,6 +2872,13 @@ const utilsNetwork = {
       let combinedEntites = resultsEntities.concat(resultsEntitiesSimpleSupplement).concat(resultsEntitiesComplexSupplement).filter((term) => !term.literal)
       combinedEntites.sort((a,b) => a.suggestLabel.localeCompare(b.suggestLabel))
 
+      let combinedCyacEntities = resultsEntitiesCyac.concat(resultsEntitiesCyacSimpleSupplement).concat(resultsEntitiesCyacComplexSupplement).filter((term) => !term.literal)
+      combinedCyacEntities.sort((a,b) => a.suggestLabel.localeCompare(b.suggestLabel))
+
+      if (mode == 'GEO'){
+        resultsPayloadSubjectsSimpleSubdivision = resultsGeoCombined
+      }
+
       let results = {
         'subjectsSimple': pos == 0 ? resultsSubjectsSimple : resultsPayloadSubjectsSimpleSubdivision,
         'subjectsComplex': complexHeadings,
@@ -3022,7 +2888,7 @@ const utilsNetwork = {
         'subjectsChildren': pos == 0 ? resultsChildrenSubjects : resultsChildrenSubjectsSubdivisions,
         'subjectsChildrenComplex': resultsChildrenSubjectsComplex,
         'exact': exact,
-        'entities': combinedEntites,
+        'entities': ['child', 'cyac'].includes(extraSearchType) ? combinedCyacEntities : combinedEntites,
       }
 
       this.subjectSearchActive = false

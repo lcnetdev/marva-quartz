@@ -1156,8 +1156,6 @@ export const useWorkflowStore = defineStore('workflow', {
           }
         }
 
-        console.info("pick: ", pick)
-
         sourceUrl = pick.bfdbPackageURL
         label = pick.label
         // the record was already fetched to look at it, no need to fetch it again
@@ -1447,7 +1445,6 @@ export const useWorkflowStore = defineStore('workflow', {
               window.setTimeout(() => { warnedAboutProduction = false }, 60000)
               this.notify('Not in the staging region, loading the record data from the PRODUCTION region instead', 'warning')
             }
-            console.info('Workflows: ' + url + ' was not available, using ' + fallback)
             return xml
           }
         }
@@ -3353,7 +3350,6 @@ export const useWorkflowStore = defineStore('workflow', {
       let targetProfile = row.profile
 
       let newId = await profileStore.deriveNew(false, targetProfile)
-      console.info("newId: ", newId)
       // what to do with the new ID?
       // workflows can only pull from BFDB?
       alert(`Derived record: ${newId}. TODO: connect the pieces.` )

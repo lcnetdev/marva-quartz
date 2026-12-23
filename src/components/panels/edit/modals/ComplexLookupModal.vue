@@ -1,7 +1,6 @@
 <script>
   import { usePreferenceStore } from '@/stores/preference'
   import { useProfileStore } from '@/stores/profile'
-  import utilsParse from '@/lib/utils_parse';
   import utilsMisc from '@/lib/utils_misc';
   import utilsExport from '@/lib/utils_export';
 
@@ -11,14 +10,12 @@
 
   import AuthTypeIcon from "@/components/panels/edit/fields/helpers/AuthTypeIcon.vue";
   import BcpIndicator from "@/components/panels/edit/fields/helpers/BcpIndicator.vue";
-  import CopyCat from "@/views/CopyCat.vue"
 
   import isoLangLib from "@/lib/iso_lang.json"
   import LccnList from "@/lib/TG_LCCN_LIST.json"
   import utilsNetwork from '@/lib/utils_network';
 
   import { AccordionList, AccordionItem } from "vue3-rich-accordion";
-  import short from 'short-uuid'
 
   export default {
     components: {
